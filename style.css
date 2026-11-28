@@ -1366,8 +1366,8 @@ html, body {
 .amgt-sig-popup__cadre { min-height: 76px; }
 
 /* Pop-up d'une entrée : barre d'actions Modifier | PDF | ⋮ sous un séparateur gris clair */
-.amgt-sig-barre { display: flex; align-items: stretch; margin-top: 10px; border-top: 1px solid #d5dde3; }
-.amgt-sig-barre__cell { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 4px 2px; background: none; border: none; border-left: 1px solid #d5dde3; font: inherit; font-size: 13px; font-weight: 600; color: #0b5c75; text-decoration: none; cursor: pointer; }
+.amgt-sig-barre { display: flex; align-items: stretch; margin-top: 6px; border-top: 1px solid #d5dde3; }
+.amgt-sig-barre__cell { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 5px 4px 0; background: none; border: none; border-left: 1px solid #d5dde3; font: inherit; font-size: 13px; font-weight: 600; color: #0b5c75; text-decoration: none; cursor: pointer; }
 .amgt-sig-barre__cell:first-child { border-left: none; }
 .amgt-sig-barre__cell--plus { flex: 0 0 52px; }
 .amgt-sig-barre__cell:disabled { opacity: 0.4; }
@@ -1382,3 +1382,7 @@ html, body {
 .amgt-sig-menu__item--danger { color: #b42318; }
 .amgt-sig-menu__item--danger .amgt-ic { background: #b42318; }
 .amgt-sig-menu__item:disabled { opacity: 0.4; }
+
+/* Pastille de la version du rapport sur la photo de couverture du pop-up */
+.amgt-sig-popup__vign { position: relative; }
+.amgt-sig-popup__vign::after { content: attr(data-version); position: absolute; right: 3px; bottom: 3px; padding: 1px 6px; border-radius: 9px; background: rgba(11, 92, 117, 0.88); color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; }

@@ -250,6 +250,7 @@ const AMGT4CEM_SignalementsLayer = {
     if (s.nbPieces) {
       const vign = document.createElement('div');
       vign.className = 'amgt-sig-popup__vign';
+      vign.dataset.version = `v0.${String(s.version || 1).padStart(2, '0')}`; // pastille de version du rapport sur la photo (CSS)
       cadre.append(vign);
     }
     cadre.append(titre);
