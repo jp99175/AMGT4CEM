@@ -1373,6 +1373,7 @@ html, body {
 .amgt-sig-barre__cell:disabled { opacity: 0.4; }
 .amgt-ic { display: block; flex: none; width: 23px; height: 23px; background: #0b5c75; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
 .amgt-ic--crayon { -webkit-mask-image: url(src/annotate/icons/icone-crayon.svg); mask-image: url(src/annotate/icons/icone-crayon.svg); }
+.amgt-ic--pdf { -webkit-mask-image: url(src/annotate/icons/icone-pdf.svg); mask-image: url(src/annotate/icons/icone-pdf.svg); }
 .amgt-ic--telecharger { -webkit-mask-image: url(src/annotate/icons/icone-telecharger.svg); mask-image: url(src/annotate/icons/icone-telecharger.svg); }
 .amgt-ic--points { -webkit-mask-image: url(src/annotate/icons/icone-trois-points.svg); mask-image: url(src/annotate/icons/icone-trois-points.svg); }
 .amgt-ic--poubelle { width: 20px; -webkit-mask-image: url(src/annotate/icons/icone-poubelle.svg); mask-image: url(src/annotate/icons/icone-poubelle.svg); }

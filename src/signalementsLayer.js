@@ -270,7 +270,7 @@ const AMGT4CEM_SignalementsLayer = {
     edit.href = AMGT4CEM_Router.url('signal', { edit: s.reference });
     barre.append(edit);
     if (window.AMGT4CEM_RapportPdf) {
-      const pdf = cellule(document.createElement('button'), 'telecharger', 'PDF');
+      const pdf = cellule(document.createElement('button'), 'pdf', 'PDF');
       pdf.type = 'button';
       pdf.title = 'Télécharger le rapport PDF';
       pdf.addEventListener('click', () => AMGT4CEM_RapportPdf.ouvrir(s.reference, s.version || 1, pdf, true));
