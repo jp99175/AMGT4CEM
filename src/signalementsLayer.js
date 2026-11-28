@@ -245,8 +245,9 @@ const AMGT4CEM_SignalementsLayer = {
     // Cadre du haut : photo, titre, référence et version, nature – type – domaine.
     const cadre = document.createElement('div');
     cadre.className = 'amgt-sig-popup__cadre';
+    // Même ordre que dans les listes : « référence : titre », puis « (TYPE – domaine) », puis version et date ; photo à droite.
     const titre = document.createElement('strong');
-    titre.textContent = s.titre || (type && type.fr) || 'Entrée';
+    titre.textContent = `${s.reference ? `${s.reference} : ` : ''}${s.titre || (type && type.fr) || 'Entrée'}`;
     if (s.nbPieces) {
       const vign = document.createElement('div');
       vign.className = 'amgt-sig-popup__vign';
@@ -254,10 +255,13 @@ const AMGT4CEM_SignalementsLayer = {
       cadre.append(vign);
     }
     cadre.append(titre);
+    const domaine = s.domaine ? ((vocab.domaines || []).find((d) => d.code === s.domaine) || {}).fr || s.domaine : '';
+    const typeTexte = ((type && type.fr) || s.type || '').toLocaleUpperCase('fr-BE');
+    const td = [typeTexte, domaine].filter(Boolean).join(' – ');
+    if (td) cadre.append(p(`(${td})`, 'amgt-sig-popup__kind'));
     const v = `v0.${String(s.version || 1).padStart(2, '0')}`;
     const quand = day(s.modifieLe || s.recuLe);
-    cadre.append(p([s.reference, v, quand ? `du ${quand}` : ''].filter(Boolean).join(' '), 'amgt-sig-popup__ref'));
-    cadre.append(p([(nature && nature.fr) || s.nature, (type && type.fr) || s.type, s.domaine].filter(Boolean).join(' – ').toUpperCase(), 'amgt-sig-popup__kind'));
+    cadre.append(p([v, quand ? `du ${quand}` : ''].filter(Boolean).join(' '), 'amgt-sig-popup__ref'));
     box.append(cadre);
     // Barre d'actions sous un séparateur gris clair : Modifier | PDF | ⋮ (menu : suppression). Le ⋮ n'existe que pour qui peut supprimer.
     const barre = document.createElement('div');
