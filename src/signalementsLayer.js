@@ -1,4 +1,24 @@
 /**
+ * Pop-up de la carte : sur téléphone, même largeur que les cartes des listes (écran moins 2 × 16 px, voir style.css) ; la flèche
+ * reste sur le point de la carte même si elle n'est pas au centre du cadre. Au-delà de 600 px : comportement habituel de Leaflet.
+ */
+const AMGT4CEM_PopupLarge = L.Popup.extend({
+  _updatePosition() {
+    L.Popup.prototype._updatePosition.call(this);
+    if (!this._map || !this._container || window.innerWidth > 600) return;
+    const marge = 16;
+    const ancre = this._getAnchor ? this._getAnchor().x : 0;
+    const x = this._map.latLngToContainerPoint(this._latlng).x + ancre; // abscisse du point, écran
+    const largeur = this._container.offsetWidth;
+    const gauche = marge - x; // position du cadre par rapport au point
+    this._containerLeft = gauche;
+    this._container.style.left = `${gauche}px`;
+    const tip = this._container.querySelector('.leaflet-popup-tip-container');
+    if (tip) tip.style.left = `${Math.max(20, Math.min(largeur - 20, x - marge))}px`;
+  },
+});
+
+/**
  * Couche « Signalements et demandes » de la carte : les entrées envoyées au serveur de dépôt, visibles par tous
  * les agents connectés. Elle remplace l'ancienne couche « Points métier » (micro-base locale, abandonnée).
  *
@@ -195,7 +215,7 @@ const AMGT4CEM_SignalementsLayer = {
       iconAnchor: [8, 8],
     });
     const marker = L.marker(AMGT4CEM_CRS.lambertToLatLng([s.x, s.y]), { icon: small, opacity: this._opacityFactor });
-    marker.bindPopup(this._popup(s, vocab), { className: 'amgt-sig-popup-wrap' });
+    marker.bindPopup(new AMGT4CEM_PopupLarge({ className: 'amgt-sig-popup-wrap' }).setContent(this._popup(s, vocab)));
     if (s.nbPieces) marker.on('popupopen', () => this._chargerVignette(s, marker.getPopup().getElement()));
     marker.addTo(this._group);
     if (amiante) {
@@ -251,7 +271,6 @@ const AMGT4CEM_SignalementsLayer = {
     if (s.nbPieces) {
       const vign = document.createElement('div');
       vign.className = 'amgt-sig-popup__vign';
-      vign.dataset.version = `v0.${String(s.version || 1).padStart(2, '0')}`; // pastille de version du rapport sur la photo (CSS)
       cadre.append(vign);
     }
     cadre.append(titre);
