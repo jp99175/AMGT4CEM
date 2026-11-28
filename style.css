@@ -1363,5 +1363,21 @@ html, body {
 .amgt-rapport-pdf__ic { display: block; width: 23px; height: 23px; background: #0b5c75; -webkit-mask: url(src/annotate/icons/icone-pdf.svg) center / contain no-repeat; mask: url(src/annotate/icons/icone-pdf.svg) center / contain no-repeat; }
 
 /* Pop-up d'une entrée : le rapport PDF en bas à droite du cadre du haut */
-.amgt-sig-popup__cadre { position: relative; padding-right: 30px; min-height: 76px; }
-.amgt-sig-popup__cadre .amgt-rapport-pdf { position: absolute; right: 0; bottom: 0; }
+.amgt-sig-popup__cadre { min-height: 76px; }
+
+/* Pop-up d'une entrée : barre d'actions Modifier | PDF | ⋮ sous un séparateur gris clair */
+.amgt-sig-barre { display: flex; align-items: stretch; margin-top: 10px; border-top: 1px solid #d5dde3; }
+.amgt-sig-barre__cell { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 4px 2px; background: none; border: none; border-left: 1px solid #d5dde3; font: inherit; font-size: 15px; font-weight: 600; color: #0b5c75; text-decoration: none; cursor: pointer; }
+.amgt-sig-barre__cell:first-child { border-left: none; }
+.amgt-sig-barre__cell--plus { flex: 0 0 52px; }
+.amgt-sig-barre__cell:disabled { opacity: 0.4; }
+.amgt-ic { display: block; flex: none; width: 23px; height: 23px; background: #0b5c75; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.amgt-ic--crayon { -webkit-mask-image: url(src/annotate/icons/icone-crayon.svg); mask-image: url(src/annotate/icons/icone-crayon.svg); }
+.amgt-ic--telecharger { -webkit-mask-image: url(src/annotate/icons/icone-telecharger.svg); mask-image: url(src/annotate/icons/icone-telecharger.svg); }
+.amgt-ic--points { -webkit-mask-image: url(src/annotate/icons/icone-trois-points.svg); mask-image: url(src/annotate/icons/icone-trois-points.svg); }
+.amgt-ic--poubelle { width: 20px; -webkit-mask-image: url(src/annotate/icons/icone-poubelle.svg); mask-image: url(src/annotate/icons/icone-poubelle.svg); }
+.amgt-sig-menu { border-top: 1px solid #d5dde3; margin-top: 6px; }
+.amgt-sig-menu__item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 4px 4px; background: none; border: none; font: inherit; font-size: 15px; color: #0b5c75; text-align: left; cursor: pointer; }
+.amgt-sig-menu__item--danger { color: #b42318; }
+.amgt-sig-menu__item--danger .amgt-ic { background: #b42318; }
+.amgt-sig-menu__item:disabled { opacity: 0.4; }

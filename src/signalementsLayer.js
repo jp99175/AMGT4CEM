@@ -242,7 +242,7 @@ const AMGT4CEM_SignalementsLayer = {
     const nature = (vocab.natures || []).find((n) => n.code === s.nature);
     const box = document.createElement('div');
     box.className = 'amgt-popup amgt-sig-popup';
-    // Cadre du haut : photo, titre, référence et version, nature – type – domaine ; icône du rapport PDF en bas à droite.
+    // Cadre du haut : photo, titre, référence et version, nature – type – domaine.
     const cadre = document.createElement('div');
     cadre.className = 'amgt-sig-popup__cadre';
     const titre = document.createElement('strong');
@@ -257,24 +257,48 @@ const AMGT4CEM_SignalementsLayer = {
     const quand = day(s.modifieLe || s.recuLe);
     cadre.append(p([s.reference, v, quand ? `du ${quand}` : ''].filter(Boolean).join(' '), 'amgt-sig-popup__ref'));
     cadre.append(p([(nature && nature.fr) || s.nature, (type && type.fr) || s.type, s.domaine].filter(Boolean).join(' – ').toUpperCase(), 'amgt-sig-popup__kind'));
-    if (window.AMGT4CEM_RapportPdf) cadre.append(AMGT4CEM_RapportPdf.bouton(s.reference, s.version || 1));
     box.append(cadre);
-    const actions = document.createElement('div');
-    actions.className = 'amgt-sig-popup__actions';
-    const edit = document.createElement('a');
+    // Barre d'actions sous un séparateur gris clair : Modifier | PDF | ⋮ (menu : suppression). Le ⋮ n'existe que pour qui peut supprimer.
+    const barre = document.createElement('div');
+    barre.className = 'amgt-sig-barre';
+    const cellule = (el, icone, texte) => {
+      el.classList.add('amgt-sig-barre__cell');
+      el.innerHTML = `<span class="amgt-ic amgt-ic--${icone}" aria-hidden="true"></span>${texte ? `<span>${texte}</span>` : ''}`;
+      return el;
+    };
+    const edit = cellule(document.createElement('a'), 'crayon', 'Modifier');
     edit.href = AMGT4CEM_Router.url('signal', { edit: s.reference });
-    edit.className = 'amgt-sig-popup__edit';
-    edit.textContent = '✎ Modifier (révision)';
-    actions.append(edit);
-    // Corbeille alignée à droite : rédacteur de l'entrée ou administrateur (le serveur le vérifie aussi).
+    barre.append(edit);
+    if (window.AMGT4CEM_RapportPdf) {
+      const pdf = cellule(document.createElement('button'), 'telecharger', 'PDF');
+      pdf.type = 'button';
+      pdf.title = 'Télécharger le rapport PDF';
+      pdf.addEventListener('click', () => AMGT4CEM_RapportPdf.ouvrir(s.reference, s.version || 1, pdf, true));
+      barre.append(pdf);
+    }
+    box.append(barre);
+    // Suppression : rédacteur de l'entrée ou administrateur (le serveur le vérifie aussi).
     const me = AMGT4CEM_Auth.session();
     if (me && (AMGT4CEM_Auth.aDroit('utilisateurs', me) || (s.redacteur && s.redacteur === me.utilisateur.matricule))) {
+      const plus = cellule(document.createElement('button'), 'points', '');
+      plus.type = 'button';
+      plus.classList.add('amgt-sig-barre__cell--plus');
+      plus.title = 'Plus d\'actions';
+      plus.setAttribute('aria-label', 'Plus d\'actions');
+      barre.append(plus);
+      const menu = document.createElement('div');
+      menu.className = 'amgt-sig-menu';
+      menu.hidden = true;
       const trash = document.createElement('button');
       trash.type = 'button';
-      trash.className = 'amgt-sig-popup__trash';
-      trash.title = 'Supprimer cette entrée';
-      trash.setAttribute('aria-label', 'Supprimer cette entrée');
-      trash.innerHTML = '<span class="amgt-sig-popup__trash-ic" aria-hidden="true"></span>';
+      trash.className = 'amgt-sig-menu__item amgt-sig-menu__item--danger';
+      trash.innerHTML = '<span class="amgt-ic amgt-ic--poubelle" aria-hidden="true"></span><span>Supprimer l\'entrée</span>';
+      menu.append(trash);
+      box.append(menu);
+      plus.addEventListener('click', () => {
+        menu.hidden = !menu.hidden;
+        if (this._map && this._map._popup) this._map._popup.update();
+      });
       trash.addEventListener('click', async () => {
         if (!confirm(`Supprimer l'entrée ${s.reference} « ${s.titre || ''} » du système ? Elle disparaît de la carte et des listes de tous les agents.`)) return;
         trash.disabled = true;
@@ -287,9 +311,7 @@ const AMGT4CEM_SignalementsLayer = {
           trash.disabled = false;
         }
       });
-      actions.append(trash);
     }
-    box.append(actions);
     return box;
   },
 };

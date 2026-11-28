@@ -6,9 +6,10 @@
 (function () {
 const nomFichier = (reference, version) => `FICH_${reference}-v0-${String(version).padStart(2, '0')}_FR.pdf`;
 
-async function ouvrir(reference, version, bouton) {
+/** `telecharger` : enregistre le fichier au lieu de l'ouvrir dans un onglet. */
+async function ouvrir(reference, version, bouton, telecharger) {
   // Fenêtre ouverte tout de suite (le clic autorise l'ouverture), remplie quand le PDF est arrivé.
-  const fenetre = window.open('', '_blank');
+  const fenetre = telecharger ? null : window.open('', '_blank');
   if (bouton) bouton.disabled = true;
   try {
     const blob = await AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(reference)}/pdf?v=${Number(version) || 1}`, { blob: true });
