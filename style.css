@@ -1388,3 +1388,8 @@ html, body {
   .amgt-sig-popup-wrap .leaflet-popup-content-wrapper { width: calc(100vw - 32px); box-sizing: border-box; }
   .amgt-sig-popup-wrap .leaflet-popup-content { width: auto !important; margin: 12px 16px; }
 }
+
+/* Pop-up de la carte : interligne simple entre le titre et le type ; version et date alignées à droite */
+.amgt-sig-popup__cadre > strong { display: block; line-height: 1.25; }
+.amgt-sig-popup .amgt-sig-popup__kind { margin-top: 0; line-height: 1.25; }
+.amgt-sig-popup .amgt-sig-popup__ref { text-align: right; }
