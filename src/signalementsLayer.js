@@ -1,20 +1,24 @@
 /**
- * Pop-up de la carte : sur téléphone, même largeur que les cartes des listes (écran moins 2 × 16 px, voir style.css) ; la flèche
- * reste sur le point de la carte même si elle n'est pas au centre du cadre. Au-delà de 600 px : comportement habituel de Leaflet.
+ * Pop-up de la carte : même largeur que la carte des listes sur téléphone (écran moins 2 × 16 px), plafonnée à 360 px sur les
+ * grands écrans (voir style.css). Le cadre est centré sur le point, décalé si besoin pour garder 16 px de marge de chaque côté ;
+ * la flèche reste sur le point même si elle n'est pas au centre du cadre.
  */
 const AMGT4CEM_PopupLarge = L.Popup.extend({
   _updatePosition() {
     L.Popup.prototype._updatePosition.call(this);
-    if (!this._map || !this._container || window.innerWidth > 600) return;
+    if (!this._map || !this._container) return;
     const marge = 16;
     const ancre = this._getAnchor ? this._getAnchor().x : 0;
     const x = this._map.latLngToContainerPoint(this._latlng).x + ancre; // abscisse du point, écran
     const largeur = this._container.offsetWidth;
-    const gauche = marge - x; // position du cadre par rapport au point
-    this._containerLeft = gauche;
-    this._container.style.left = `${gauche}px`;
+    const ecran = this._map.getSize().x;
+    let debut = x - largeur / 2; // cadre centré sur le point
+    debut = Math.max(marge, Math.min(ecran - marge - largeur, debut));
+    if (ecran - 2 * marge < largeur) debut = marge;
+    this._containerLeft = debut - x;
+    this._container.style.left = `${debut - x}px`;
     const tip = this._container.querySelector('.leaflet-popup-tip-container');
-    if (tip) tip.style.left = `${Math.max(20, Math.min(largeur - 20, x - marge))}px`;
+    if (tip) tip.style.left = `${Math.max(20, Math.min(largeur - 20, x - debut))}px`;
   },
 });
 
@@ -259,13 +263,13 @@ const AMGT4CEM_SignalementsLayer = {
       return `${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}`;
     };
     const type = (vocab.types || []).find((t) => t.code === s.type);
-    const nature = (vocab.natures || []).find((n) => n.code === s.nature);
+    const nature = (vocab.natures || []).find((n) => n.code === (s.nature || (type && type.nature)));
     const box = document.createElement('div');
     box.className = 'amgt-popup amgt-sig-popup';
-    // Cadre du haut : photo, titre, référence et version, nature – type – domaine.
+    // Même cadre que dans les listes (sans le triangle) : « référence : titre », « (NATURE – domaine) », « date · n photos »,
+    // « version du jour [rédacteur] » ; la photo est à gauche, le texte à droite.
     const cadre = document.createElement('div');
     cadre.className = 'amgt-sig-popup__cadre';
-    // Même ordre que dans les listes : « référence : titre », puis « (TYPE – domaine) », puis version et date ; photo à droite.
     const titre = document.createElement('strong');
     titre.textContent = `${s.reference ? `${s.reference} : ` : ''}${s.titre || (type && type.fr) || 'Entrée'}`;
     if (s.nbPieces) {
@@ -275,67 +279,25 @@ const AMGT4CEM_SignalementsLayer = {
     }
     cadre.append(titre);
     const domaine = s.domaine ? ((vocab.domaines || []).find((d) => d.code === s.domaine) || {}).fr || s.domaine : '';
-    const typeTexte = ((type && type.fr) || s.type || '').toLocaleUpperCase('fr-BE');
-    const td = [typeTexte, domaine].filter(Boolean).join(' – ');
-    if (td) cadre.append(p(`(${td})`, 'amgt-sig-popup__kind'));
-    const v = `v0.${String(s.version || 1).padStart(2, '0')}`;
+    const natureTexte = nature && nature.fr ? nature.fr.toLocaleUpperCase('fr-BE') : '';
+    const nd = natureTexte ? `(${natureTexte}${domaine ? ` – ${domaine}` : ''})` : (domaine ? `(${domaine})` : '');
+    if (nd) cadre.append(p(nd, 'amgt-sig-popup__kind'));
+    const meta = [s.dateObservation, s.lieu, s.nbPieces ? `${s.nbPieces} photo${s.nbPieces > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    if (meta) cadre.append(p(meta, 'amgt-sig-popup__meta'));
     const quand = day(s.modifieLe || s.recuLe);
-    cadre.append(p([v, quand ? `du ${quand}` : ''].filter(Boolean).join(' '), 'amgt-sig-popup__ref'));
+    const ident = [`v0.${String(s.version || 1).padStart(2, '0')}`, quand ? `du ${quand}` : '', s.redacteurTri ? `[${s.redacteurTri}]` : ''].filter(Boolean).join(' ');
+    cadre.append(p(ident, 'amgt-sig-popup__ref'));
     box.append(cadre);
-    // Barre d'actions sous un séparateur gris clair : Modifier | PDF | ⋮ (menu : suppression). Le ⋮ n'existe que pour qui peut supprimer.
-    const barre = document.createElement('div');
-    barre.className = 'amgt-sig-barre';
-    const cellule = (el, icone, texte) => {
-      el.classList.add('amgt-sig-barre__cell');
-      el.innerHTML = `<span class="amgt-ic amgt-ic--${icone}" aria-hidden="true"></span>${texte ? `<span>${texte}</span>` : ''}`;
-      return el;
-    };
-    const edit = cellule(document.createElement('a'), 'crayon', 'Modifier');
-    edit.href = AMGT4CEM_Router.url('signal', { edit: s.reference });
-    barre.append(edit);
-    if (window.AMGT4CEM_RapportPdf) {
-      const pdf = cellule(document.createElement('button'), 'pdf', 'PDF');
-      pdf.type = 'button';
-      pdf.title = 'Télécharger le rapport PDF';
-      pdf.addEventListener('click', () => AMGT4CEM_RapportPdf.ouvrir(s.reference, s.version || 1, pdf, true));
-      barre.append(pdf);
-    }
-    box.append(barre);
-    // Suppression : rédacteur de l'entrée ou administrateur (le serveur le vérifie aussi).
-    const me = AMGT4CEM_Auth.session();
-    if (me && (AMGT4CEM_Auth.aDroit('utilisateurs', me) || (s.redacteur && s.redacteur === me.utilisateur.matricule))) {
-      const plus = cellule(document.createElement('button'), 'points', '');
-      plus.type = 'button';
-      plus.classList.add('amgt-sig-barre__cell--plus');
-      plus.title = 'Plus d\'actions';
-      plus.setAttribute('aria-label', 'Plus d\'actions');
-      barre.append(plus);
-      const menu = document.createElement('div');
-      menu.className = 'amgt-sig-menu';
-      menu.hidden = true;
-      const trash = document.createElement('button');
-      trash.type = 'button';
-      trash.className = 'amgt-sig-menu__item amgt-sig-menu__item--danger';
-      trash.innerHTML = '<span class="amgt-ic amgt-ic--poubelle" aria-hidden="true"></span><span>Supprimer l\'entrée</span>';
-      menu.append(trash);
-      box.append(menu);
-      plus.addEventListener('click', () => {
-        menu.hidden = !menu.hidden;
-        if (this._map && this._map._popup) this._map._popup.update();
-      });
-      trash.addEventListener('click', async () => {
-        if (!confirm(`Supprimer l'entrée ${s.reference} « ${s.titre || ''} » du système ? Elle disparaît de la carte et des listes de tous les agents.`)) return;
-        trash.disabled = true;
-        try {
-          await AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(s.reference)}/supprimer`, { method: 'POST', body: {} });
-          this._map.closePopup();
-          await this.refresh();
-        } catch (err) {
-          alert(`Suppression impossible : ${err.message}`);
-          trash.disabled = false;
-        }
-      });
-    }
+    // Barre d'actions (module partagé avec les listes) : Modifier | PDF | ⋮ (suppression).
+    box.append(AMGT4CEM_BarreActions.creer({
+      reference: s.reference,
+      version: s.version,
+      titre: s.titre,
+      redacteur: s.redacteur,
+      modifier: { href: AMGT4CEM_Router.url('signal', { edit: s.reference }) },
+      onMenu: () => { if (this._map && this._map._popup) this._map._popup.update(); },
+      onSupprime: async () => { this._map.closePopup(); await this.refresh(); },
+    }));
     return box;
   },
 };

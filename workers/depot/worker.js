@@ -1093,9 +1093,13 @@ async function listerSignalements(env) {
     const u = ref.intervenants.find((x) => x.matricule === m);
     return u && (u.prenom || u.nom) ? `${u.prenom} ${u.nom}`.trim() : m;
   };
+  const tri = (m) => {
+    const u = ref.intervenants.find((x) => x.matricule === m);
+    return u && u.trigramme ? String(u.trigramme).toUpperCase() : null;
+  };
   return {
     date: idx.date || null,
-    signalements: idx.signalements.filter((e) => !estSupprime(e)).map((e) => ({ ...e, redacteurNom: e.redacteur ? nom(e.redacteur) : null, contributeursNoms: (e.contributeurs || []).map(nom) })),
+    signalements: idx.signalements.filter((e) => !estSupprime(e)).map((e) => ({ ...e, redacteurNom: e.redacteur ? nom(e.redacteur) : null, redacteurTri: e.redacteur ? tri(e.redacteur) : null, contributeursNoms: (e.contributeurs || []).map(nom) })),
   };
 }
 

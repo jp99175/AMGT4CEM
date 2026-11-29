@@ -1086,7 +1086,7 @@ html, body {
 .amgt-sig-marker--amiante .amgt-sig-marker__dot { background: #c62828; transform: rotate(45deg); }
 .amgt-sig-marker--picto img { display: block; filter: drop-shadow(0 0 1px #fff); }
 .amgt-sig-popup p { margin: 4px 0 0; font-size: 13px; }
-.amgt-sig-popup__ref { color: #1e6b3a; margin-top: 1.3em !important; text-align: right; } /* une ligne vide au-dessus, version et date à droite */
+.amgt-sig-popup__ref { color: #1e6b3a; margin-top: 0 !important; }
 .amgt-sig-popup__kind { font-style: italic; font-weight: 400; color: #52606d; margin-top: 0 !important; }
 .amgt-sig-popup__edit { display: inline-block; margin-top: 8px; color: #1565c0; font-size: 13px; }
 .amgt-sig-popup__actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
@@ -1384,12 +1384,12 @@ html, body {
 .amgt-sig-menu__item:disabled { opacity: 0.4; }
 
 /* Pop-up de la carte sur téléphone : même largeur que les cartes des listes (marges de 16 px) */
-@media (max-width: 600px) {
-  .amgt-sig-popup-wrap .leaflet-popup-content-wrapper { width: calc(100vw - 32px); box-sizing: border-box; }
-  .amgt-sig-popup-wrap .leaflet-popup-content { width: auto !important; margin: 12px 16px; }
-}
+/* (et, sur grand écran, plafonnée à la largeur d'une carte de liste sur téléphone : 360 px) */
+.amgt-sig-popup-wrap .leaflet-popup-content-wrapper { width: min(calc(100vw - 32px), 360px); box-sizing: border-box; }
+.amgt-sig-popup-wrap .leaflet-popup-content { width: auto !important; margin: 12px 16px; }
 
 /* Pop-up de la carte : interligne simple entre le titre et le type ; version et date alignées à droite */
 .amgt-sig-popup__cadre > strong { display: block; line-height: 1.25; }
 .amgt-sig-popup .amgt-sig-popup__kind { margin-top: 0; line-height: 1.25; }
-.amgt-sig-popup .amgt-sig-popup__ref { text-align: right; }
+.amgt-sig-popup .amgt-sig-popup__ref, .amgt-sig-popup .amgt-sig-popup__meta { margin-top: 0; line-height: 1.25; }
+.amgt-sig-popup__meta { color: #52606d; }
