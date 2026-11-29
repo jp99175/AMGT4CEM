@@ -233,7 +233,7 @@ SIG.List = {
       });
       const open = h('button', { type: 'button', class: 'sig4cem-listrow__open', title: 'Ouvrir pour modifier' }, body);
       open.addEventListener('click', () => this.ctx.edit(entry));
-      li.append(cb, open, vign);
+      li.append(cb, vign, open);
     } else {
       // Entrée envoyée : le titre est sur la ligne du triangle, le reste en dessous.
       const details = h('details', { class: 'sig4cem-listrow__details' }, h('summary', {}, vign, titleEl, rest));
