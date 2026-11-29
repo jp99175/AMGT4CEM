@@ -92,7 +92,7 @@ SIG.All = {
   _row(e, ctx) {
     const D = NS.Depot;
     const typeDef = D.type(e.type);
-    const natureFr = (D.nature(e.nature || (typeDef && typeDef.nature)) || {}).fr;
+    const natureFr = (typeDef && typeDef.fr) || (D.nature(e.nature) || {}).fr; // type (Avarie, Constat…), à défaut la nature
     const domaineFr = e.domaine ? (D.domaine(e.domaine) || {}).fr : '';
     const nd = natureFr ? `(${natureFr.toLocaleUpperCase('fr-BE')}${domaineFr ? ` – ${domaineFr}` : ''})` : (domaineFr ? `(${domaineFr})` : '');
     const day = fmtDay(e.modifieLe || e.recuLe);

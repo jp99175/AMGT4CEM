@@ -286,7 +286,7 @@ const AMGT4CEM_SignalementsLayer = {
     }
     cadre.append(titre);
     const domaine = s.domaine ? ((vocab.domaines || []).find((d) => d.code === s.domaine) || {}).fr || s.domaine : '';
-    const natureTexte = nature && nature.fr ? nature.fr.toLocaleUpperCase('fr-BE') : '';
+    const natureTexte = ((type && type.fr) || (nature && nature.fr) || '').toLocaleUpperCase('fr-BE'); // le type (Avarie, Constat…), à défaut la nature
     const nd = natureTexte ? `(${natureTexte}${domaine ? ` – ${domaine}` : ''})` : (domaine ? `(${domaine})` : '');
     if (nd) cadre.append(p(nd, 'amgt-sig-popup__kind'));
     const meta = [s.dateObservation, s.lieu, s.nbPieces ? `${s.nbPieces} photo${s.nbPieces > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');

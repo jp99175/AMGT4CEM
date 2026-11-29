@@ -211,7 +211,7 @@ SIG.List = {
     // 2e ligne : NATURE – DOMAINE TECHNIQUE, en gras et majuscules (le domaine manque pour certains types).
     const D0 = NS.Depot;
     const typeDef = D0.type(entry.type);
-    const natureFr = (D0.nature(entry.nature || (typeDef && typeDef.nature)) || {}).fr;
+    const natureFr = (typeDef && typeDef.fr) || (D0.nature(entry.nature) || {}).fr; // type (Avarie, Constat…), à défaut la nature
     const domaineFr = entry.domaine ? (D0.domaine(entry.domaine) || {}).fr : '';
     const nd = natureFr ? `(${natureFr.toLocaleUpperCase('fr-BE')}${domaineFr ? ` – ${domaineFr}` : ''})` : (domaineFr ? `(${domaineFr})` : '');
     const titleEl = h('strong', { class: 'sig4cem-row__title', text: entry.reference ? `${entry.reference} : ${title}` : title });
