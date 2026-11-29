@@ -274,6 +274,7 @@ const AMGT4CEM_CONFIG = {
         './src/annotate/editor.js',
         './src/annotate/annotate.js',
         './src/signal/form.js',
+        './src/signal/fiche.js',
         './src/signal/list.js',
         './src/signal/all.js',
         './src/signal/signal.js',

@@ -258,8 +258,19 @@ SIG.List = {
       details.append(gallery);
       let loaded = false;
       details.addEventListener('toggle', async () => {
-        if (!details.open || loaded || !(entry.pieces || []).length) return;
+        if (!details.open || loaded) return;
         loaded = true;
+        // Fiche complète lue sur le serveur ; sans réseau : résumé et photos de cet appareil.
+        if (entry.reference && AMGT4CEM_Auth.session()) {
+          try {
+            const fiche = await SIG.Fiche.afficher(entry.reference);
+            dl.remove();
+            gallery.remove();
+            details.insertBefore(fiche, actions);
+            return;
+          } catch (err) { console.warn('[SIG4CEM] Fiche non lue, affichage local :', err); }
+        }
+        if (!(entry.pieces || []).length) return;
         for (const [i, meta] of entry.pieces.entries()) {
           try {
             const rec = await AMGT4CEM_Annotate.Store.get(meta.id);

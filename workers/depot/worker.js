@@ -1138,6 +1138,57 @@ async function routeDepot(request, env, url) {
     if (!o) throw new HttpError(404, 'Photo introuvable.');
     return { status: 200, raw: o.body, type: 'image/jpeg', headers: { 'Cache-Control': 'private, max-age=300' } };
   }
+  // Fiche complète d'une entrée (lecture seule) : fiche.json, avec les noms et trigrammes du rédacteur et des contributeurs.
+  const mFiche = /^\/signalements\/(\d{4}-\d{4})\/fiche$/.exec(url.pathname);
+  if (request.method === 'GET' && mFiche) {
+    await intervenantCourant(request, env);
+    const ix = await env.DEPOTS.get(INDEX_KEY);
+    if (ix && (await ix.json()).signalements.some((x) => x.reference === mFiche[1] && estSupprime(x))) throw new HttpError(410, 'Entrée supprimée.');
+    const f = await env.DEPOTS.get(`${BASE}/${mFiche[1]}/fiche.json`);
+    if (!f) throw new HttpError(404, 'Entrée inconnue.');
+    let fiche;
+    try { fiche = await f.json(); } catch (err) { throw new HttpError(404, 'Fiche illisible.'); }
+    const { ref } = await chargerRef(env);
+    const nomDe = (m) => {
+      const u = ref.intervenants.find((x) => x.matricule === m);
+      return u && (u.prenom || u.nom) ? `${u.prenom} ${u.nom}`.trim() : m;
+    };
+    const triDe = (m) => {
+      const u = ref.intervenants.find((x) => x.matricule === m);
+      return u && u.trigramme ? String(u.trigramme).toUpperCase() : null;
+    };
+    const contributeurs = (Array.isArray(fiche.contributeurs) ? fiche.contributeurs : []).filter((m) => m !== fiche.redacteur);
+    return {
+      status: 200,
+      body: {
+        ...fiche,
+        redacteurNom: fiche.redacteur ? nomDe(fiche.redacteur) : null,
+        redacteurTri: fiche.redacteur ? triDe(fiche.redacteur) : null,
+        contributeursNoms: contributeurs.map((m) => `${nomDe(m)}${triDe(m) ? ` [${triDe(m)}]` : ''}`),
+      },
+    };
+  }
+  // Une photo (ou un calque d'annotations) d'une entrée : `?nom=` doit être une pièce citée dans la fiche.
+  const mPhoto = /^\/signalements\/(\d{4}-\d{4})\/photo$/.exec(url.pathname);
+  if (request.method === 'GET' && mPhoto) {
+    await intervenantCourant(request, env);
+    const ix = await env.DEPOTS.get(INDEX_KEY);
+    if (ix && (await ix.json()).signalements.some((x) => x.reference === mPhoto[1] && estSupprime(x))) throw new HttpError(410, 'Entrée supprimée.');
+    const f = await env.DEPOTS.get(`${BASE}/${mPhoto[1]}/fiche.json`);
+    if (!f) throw new HttpError(404, 'Entrée inconnue.');
+    let fiche;
+    try { fiche = await f.json(); } catch (err) { throw new HttpError(404, 'Fiche illisible.'); }
+    const nom = url.searchParams.get('nom') || '';
+    const permis = new Set();
+    for (const p of Array.isArray(fiche.pieces) ? fiche.pieces : []) {
+      if (p && typeof p.nom === 'string') permis.add(p.nom);
+      if (p && p.annotations && typeof p.annotations.nom === 'string') permis.add(p.annotations.nom);
+    }
+    if (!/^[A-Za-z0-9._-]{1,150}$/.test(nom) || !permis.has(nom)) throw new HttpError(404, 'Photo introuvable.');
+    const o = await env.DEPOTS.get(`${BASE}/${mPhoto[1]}/pieces/${nom}`);
+    if (!o) throw new HttpError(404, 'Photo introuvable.');
+    return { status: 200, raw: o.body, type: nom.endsWith('.png') ? 'image/png' : 'image/jpeg', headers: { 'Cache-Control': 'private, max-age=300' } };
+  }
   // Rapport PDF d'une entrée : celui de la version demandée (`?v=N`), à défaut de la dernière (fabriqué à l'envoi, rangé dans revisions/).
   const mPdf = /^\/signalements\/(\d{4}-\d{4})\/pdf$/.exec(url.pathname);
   if (request.method === 'GET' && mPdf) {

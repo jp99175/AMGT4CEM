@@ -246,3 +246,15 @@ html[data-app="signal"] body {
 .sig4cem-listrow__details summary { min-height: 64px; }
 .sig4cem-listrow__details summary .sig4cem-row__vign { float: left; margin: 0 10px 4px 0; }
 @media (max-width: 359px) { .sig4cem-row__vign { display: none; } .sig4cem-listrow__details summary { min-height: 0; } }
+
+/* Fiche dépliée (lecture seule) */
+.sig4cem-fiche { margin-top: 10px; font-size: 14px; }
+.sig4cem-fiche p { margin: 3px 0; }
+.sig4cem-fiche__etiquette { font-weight: 600; color: #52606d; }
+.sig4cem-fiche__description { white-space: pre-wrap; }
+.sig4cem-fiche__sep { border: none; border-top: 1px solid #d5dde3; margin: 8px 0; }
+.sig4cem-photo--lecture { cursor: zoom-in; }
+.sig4cem-photo-card--grande { flex-direction: column; }
+.sig4cem-photo-card--grande .sig4cem-photo--lecture { width: 100%; height: auto; cursor: zoom-out; }
+.sig4cem-photo-card--grande .sig4cem-photo--lecture img { width: 100%; height: auto; object-fit: contain; }
+.sig4cem-photo-card--grande .sig4cem-photo__overlay { height: 100%; }

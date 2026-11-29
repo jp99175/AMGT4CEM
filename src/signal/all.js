@@ -116,7 +116,20 @@ SIG.All = {
     });
     const vign = h('div', { class: `sig4cem-row__vign${e.nbPieces ? '' : ' sig4cem-row__vign--vide'}`, text: e.nbPieces ? '' : 'sans photo' });
     if (e.nbPieces && SIG.vignetteServeur) SIG.vignetteServeur(e).then((url) => { if (url) vign.style.backgroundImage = `url(${url})`; }).catch(() => {});
-    const details = h('details', { class: 'sig4cem-listrow__details' }, h('summary', {}, vign, h('strong', { class: 'sig4cem-row__title', text: e.reference ? `${e.reference} : ${title}` : title }), rest), dl, actions);
+    const details = h('details', { class: 'sig4cem-listrow__details' }, h('summary', {}, vign, h('strong', { class: 'sig4cem-row__title', text: e.reference ? `${e.reference} : ${title}` : title }), rest), actions);
+    // À l'ouverture : la fiche complète lue sur le serveur ; sans réseau, le résumé de l'index.
+    let charge = false;
+    details.addEventListener('toggle', async () => {
+      if (!details.open || charge) return;
+      charge = true;
+      try {
+        details.insertBefore(await SIG.Fiche.afficher(e.reference), actions);
+      } catch (err) {
+        console.warn('[SIG4CEM] Fiche non lue :', err);
+        details.insertBefore(dl, actions);
+        charge = false;
+      }
+    });
     return h('li', { class: 'sig4cem-listrow' }, details);
   },
 };

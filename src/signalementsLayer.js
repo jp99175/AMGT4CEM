@@ -133,16 +133,29 @@ const AMGT4CEM_SignalementsLayer = {
     await this._draw();
   },
 
+  /** Lien « Voir sur la carte » d'une fiche (?page=carto&voir=AAAA-NNNN) : centre la carte sur l'entrée et ouvre son cadre, une seule fois. */
+  _montrerDemandee() {
+    if (this._voirFait) return;
+    const ref = AMGT4CEM_Router.params && AMGT4CEM_Router.params.get('voir');
+    const marker = ref && this._markers && this._markers[ref];
+    if (!marker) return;
+    this._voirFait = true;
+    this._map.setView(marker.getLatLng(), Math.max(this._map.getZoom(), 17));
+    marker.openPopup();
+  },
+
   /** Dessine les entrées positionnées dont le type n'est pas masqué. */
   async _draw() {
     this._group.clearLayers();
     this._amiante = [];
+    this._markers = {};
     const vocab = await this._vocabulary();
     for (const s of this._data) {
       if (s.x == null || s.y == null || this._hidden.has(s.type)) continue;
       this._addMarker(s, vocab);
     }
     this._updateAmianteIcons();
+    this._montrerDemandee();
   },
 
   // ---------------------------------------------------------------- sélection des types affichés
@@ -222,6 +235,7 @@ const AMGT4CEM_SignalementsLayer = {
     marker.bindPopup(new AMGT4CEM_PopupLarge({ className: 'amgt-sig-popup-wrap' }).setContent(this._popup(s, vocab)));
     if (s.nbPieces) marker.on('popupopen', () => this._chargerVignette(s, marker.getPopup().getElement()));
     marker.addTo(this._group);
+    this._markers[s.reference] = marker;
     if (amiante) {
       const picto = L.divIcon({
         className: 'amgt-sig-marker amgt-sig-marker--picto',
