@@ -10,7 +10,7 @@
  */
 const AMGT4CEM_BarreActions = {
   peutSupprimer(redacteur) {
-    const me = window.AMGT4CEM_Auth ? AMGT4CEM_Auth.session() : null;
+    const me = typeof AMGT4CEM_Auth !== 'undefined' ? AMGT4CEM_Auth.session() : null;
     return !!me && (AMGT4CEM_Auth.aDroit('utilisateurs', me) || (!!redacteur && redacteur === me.utilisateur.matricule));
   },
 
