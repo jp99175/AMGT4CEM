@@ -1393,3 +1393,7 @@ html, body {
 .amgt-sig-popup .amgt-sig-popup__kind { margin-top: 0; line-height: 1.25; }
 .amgt-sig-popup .amgt-sig-popup__ref, .amgt-sig-popup .amgt-sig-popup__meta { margin-top: 0; line-height: 1.25; }
 .amgt-sig-popup__meta { color: #52606d; }
+
+/* Pop-up de la carte : titre cliquable avec flèche ▶ / ▼ (comme le triangle des listes) */
+.amgt-sig-popup__titre { cursor: pointer; }
+.amgt-sig-popup__fleche { display: inline-block; width: 1.1em; font-size: 11px; color: #52606d; }

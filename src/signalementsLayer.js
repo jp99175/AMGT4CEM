@@ -271,7 +271,14 @@ const AMGT4CEM_SignalementsLayer = {
     const cadre = document.createElement('div');
     cadre.className = 'amgt-sig-popup__cadre';
     const titre = document.createElement('strong');
-    titre.textContent = `${s.reference ? `${s.reference} : ` : ''}${s.titre || (type && type.fr) || 'Entrée'}`;
+    titre.className = 'amgt-sig-popup__titre';
+    titre.setAttribute('role', 'button');
+    titre.tabIndex = 0;
+    titre.setAttribute('aria-expanded', 'false');
+    const fleche = document.createElement('span');
+    fleche.className = 'amgt-sig-popup__fleche';
+    fleche.textContent = '▶';
+    titre.append(fleche, `${s.reference ? `${s.reference} : ` : ''}${s.titre || (type && type.fr) || 'Entrée'}`);
     if (s.nbPieces) {
       const vign = document.createElement('div');
       vign.className = 'amgt-sig-popup__vign';
@@ -288,8 +295,8 @@ const AMGT4CEM_SignalementsLayer = {
     const ident = [`v0.${String(s.version || 1).padStart(2, '0')}`, quand ? `du ${quand}` : '', s.redacteurTri ? `[${s.redacteurTri}]` : ''].filter(Boolean).join(' ');
     cadre.append(p(ident, 'amgt-sig-popup__ref'));
     box.append(cadre);
-    // Barre d'actions (module partagé avec les listes) : Modifier | PDF | ⋮ (suppression).
-    box.append(AMGT4CEM_BarreActions.creer({
+    // Barre d'actions (module partagé avec les listes) : cachée, elle apparaît quand on déploie le cadre avec la flèche ▶.
+    const actions = AMGT4CEM_BarreActions.creer({
       reference: s.reference,
       version: s.version,
       titre: s.titre,
@@ -297,7 +304,17 @@ const AMGT4CEM_SignalementsLayer = {
       modifier: { href: AMGT4CEM_Router.url('signal', { edit: s.reference }) },
       onMenu: () => { if (this._map && this._map._popup) this._map._popup.update(); },
       onSupprime: async () => { this._map.closePopup(); await this.refresh(); },
-    }));
+    });
+    actions.hidden = true;
+    box.append(actions);
+    const basculer = () => {
+      actions.hidden = !actions.hidden;
+      fleche.textContent = actions.hidden ? '▶' : '▼';
+      titre.setAttribute('aria-expanded', String(!actions.hidden));
+      if (this._map && this._map._popup) this._map._popup.update();
+    };
+    titre.addEventListener('click', basculer);
+    titre.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); basculer(); } });
     return box;
   },
 };

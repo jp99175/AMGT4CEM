@@ -244,5 +244,5 @@ html[data-app="signal"] body {
 
 /* Vignette à droite du cadre ; dans une entrée envoyée elle est dans la ligne du triangle (la galerie dépliée garde toute la largeur). */
 .sig4cem-listrow__details summary { min-height: 64px; }
-.sig4cem-listrow__details summary .sig4cem-row__vign { float: right; margin-left: 10px; }
+.sig4cem-listrow__details summary .sig4cem-row__vign { float: left; margin: 0 10px 4px 0; }
 @media (max-width: 359px) { .sig4cem-row__vign { display: none; } .sig4cem-listrow__details summary { min-height: 0; } }
