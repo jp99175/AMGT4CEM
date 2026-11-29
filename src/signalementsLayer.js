@@ -140,7 +140,7 @@ const AMGT4CEM_SignalementsLayer = {
     const marker = ref && this._markers && this._markers[ref];
     if (!marker) return;
     this._voirFait = true;
-    this._map.setView(marker.getLatLng(), Math.max(this._map.getZoom(), 17));
+    this._map.setView(marker.getLatLng(), 12);
     marker.openPopup();
   },
 
