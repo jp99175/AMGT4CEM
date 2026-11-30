@@ -11,6 +11,8 @@
  * SIG4CEM.List.open({ kind: 'draft'|'file'|'envoye', back(), edit(entry), send(id) -> message })
  */
 (function () {
+/** « 2026-11-27 » → « 27.11.2026 » (affichage seulement) ; autre forme : telle quelle. */
+const jjmmaaaa = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : v; };
 const SIG = (window.SIG4CEM = window.SIG4CEM || {});
 const NS = (window.AMGT4CEM_Signalements = window.AMGT4CEM_Signalements || {});
 const h = SIG.h;
@@ -218,7 +220,7 @@ SIG.List = {
     const photos = (entry.pieces || []).length;
     const envoyee = entry.statut === S.ENVOYE && !!entry.reference;
     // Entrée envoyée : le statut de traitement (lu sur le serveur) remplace le nombre de photos.
-    const meta = [entry.titre ? ((NS.Depot.type(entry.type) || {}).fr || entry.label) : '', entry.dateObservation, entry.lieu, !envoyee && photos ? `${photos} photo${photos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const meta = [entry.titre ? ((NS.Depot.type(entry.type) || {}).fr || entry.label) : '', jjmmaaaa(entry.dateObservation), entry.lieu, !envoyee && photos ? `${photos} photo${photos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     const status = entry.statut === S.ERREUR
       ? h('span', { class: 'sig4cem-row__status sig4cem-row__status--erreur', text: `Envoi en erreur : ${entry.erreur || 'cause inconnue'}` })
       : entry.statut === S.FILE
@@ -263,57 +265,22 @@ SIG.List = {
       open.addEventListener('click', () => this.ctx.edit(entry));
       li.append(cb, vign, open);
     } else {
-      // Entrée envoyée : le titre est sur la ligne du triangle, le reste en dessous.
-      const details = h('details', { class: 'sig4cem-listrow__details' }, h('summary', {}, vign, titleEl, rest));
-      const dl = h('dl', { class: 'sig4cem-dl' });
-      const add = (k, v) => { if (v) dl.append(h('dt', { text: k }), h('dd', { text: v })); };
-      const D = NS.Depot;
-      add('Envoyée le', fmtDate(entry.envoyeLe));
-      add('Demandeur', entry.demandeur);
-      add('Référence du demandeur', entry.referenceDemandeur);
-      add('Description', entry.description);
-      add('Rédacteur', entry.redacteur);
-      add('Contributeurs', (entry.contributeurs || []).join(', '));
-      details.append(dl);
-      // Barre d'actions identique à celle du pop-up de la carte : Modifier | PDF | ⋮ (suppression du système puis de cet appareil).
-      const actions = entry.reference ? AMGT4CEM_BarreActions.creer({
-        reference: entry.reference, version: entry.version, titre: entry.titre || entry.label || 'Entrée', redacteur: entry.redacteur,
-        statut: () => entry._statutTraitement, onStatut: async () => { statutsCache = null; await this.render(); },
-        modifier: this.ctx.revise ? { onClick: () => this.ctx.revise(entry.reference) } : null,
-        onSupprime: async () => { await SIG.Entries.remove(entry.id); await this.render(); },
-      }) : null;
-      // Photos et commentaires : chargés à la première ouverture.
-      const gallery = h('div', { class: 'sig4cem-gallery' });
-      details.append(gallery);
-      let loaded = false;
-      details.addEventListener('toggle', async () => {
-        if (!details.open || loaded) return;
-        loaded = true;
-        // Fiche complète lue sur le serveur ; sans réseau : résumé et photos de cet appareil.
-        if (entry.reference && AMGT4CEM_Auth.session()) {
-          try {
-            const fiche = await SIG.Fiche.afficher(entry.reference);
-            dl.remove();
-            gallery.remove();
-            details.insertBefore(fiche, actions);
-            return;
-          } catch (err) { console.warn('[SIG4CEM] Fiche non lue, affichage local :', err); }
-        }
-        if (!(entry.pieces || []).length) return;
-        for (const [i, meta] of entry.pieces.entries()) {
-          try {
-            const rec = await AMGT4CEM_Annotate.Store.get(meta.id);
-            if (!rec) continue;
-            const vueBlob = rec.mep && AMGT4CEM_Annotate && AMGT4CEM_Annotate.vue ? await AMGT4CEM_Annotate.vue(rec.blob, rec.mep, 400) : rec.blob;
-            const thumb = h('span', { class: 'sig4cem-photo' }, h('img', { src: URL.createObjectURL(vueBlob), alt: `Photo ${i + 1}` }));
-            if (rec.annot) thumb.append(h('img', { class: 'sig4cem-photo__overlay', src: URL.createObjectURL(rec.annot), alt: '' }));
-            gallery.append(h('div', { class: 'sig4cem-photo-card' }, thumb,
-              h('div', { class: 'sig4cem-photo-card__side' }, h('p', { class: 'sig4cem-photo__text', text: meta.commentaire || '' }))));
-          } catch (err) { console.warn('[SIG4CEM] Photo non affichée :', err); }
-        }
+      // Entrée envoyée : un toucher ouvre la fiche complète (src/ficheConsultation.js), par-dessus la liste.
+      // Sans réseau, la fiche montre ce que cet appareil a gardé de l'entrée (résumé et photos).
+      const ouvrir = h('button', { type: 'button', class: 'sig4cem-listrow__fiche', 'aria-label': `Ouvrir la fiche ${entry.reference || title}` }, vign, body);
+      ouvrir.insertAdjacentHTML('beforeend', `<span class="sig4cem-listrow__chevron" aria-hidden="true">${AMGT4CEM_Icones.svg('chevronDroite', { taille: 22, trait: 1.4 })}</span>`);
+      ouvrir.addEventListener('click', () => {
+        if (!entry.reference) return;
+        AMGT4CEM_FicheConsultation.ouvrir({
+          reference: entry.reference,
+          resume: { ...entry, _statutTraitement: entry._statutTraitement },
+          local: () => SIG.Entries.get(entry.id),
+          modifier: this.ctx.revise ? { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => this.ctx.revise(entry.reference)) } : null,
+          onStatut: async () => { statutsCache = null; await this.render(); },
+          onSupprime: async () => { await SIG.Entries.remove(entry.id); await this.render(); },
+        });
       });
-      if (actions) details.append(actions);
-      li.append(details);
+      li.append(ouvrir);
     }
     return li;
   },

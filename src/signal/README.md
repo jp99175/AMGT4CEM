@@ -78,7 +78,7 @@ l'entrée et pour les administrateurs ; le serveur le revérifie. La suppression
 
 Le menu a trois rubriques : **Nouvelle entrée** (un sous-élément par formulaire ; pour l'instant Signalement/demande), **Mes entrées** (Draft, Téléversement en cours, Mes dernières entrées) et **Toutes les entrées** (une ligne par formulaire, avec le nombre d'entrées actives du système ; connexion requise).
 
-Chaque entrée porte un **rédacteur** (le créateur, matricule) et des **contributeurs** (matricules de ceux qui l'ont modifiée : enregistrer sans rien changer, ou envoyer, n'ajoute personne). Ces informations ne figurent pas dans le formulaire : elles viennent de la session connectée au moment de l'enregistrement (ou, à défaut, de l'envoi) et partent dans `signalement.json` (`redacteur`, `contributeurs`). Elles apparaissent dans la fiche dépliée d'une entrée envoyée.
+Chaque entrée porte un **rédacteur** (le créateur, matricule) et des **contributeurs** (matricules de ceux qui l'ont modifiée : enregistrer sans rien changer, ou envoyer, n'ajoute personne). Ces informations ne figurent pas dans le formulaire : elles viennent de la session connectée au moment de l'enregistrement (ou, à défaut, de l'envoi) et partent dans `signalement.json` (`redacteur`, `contributeurs`). Elles apparaissent dans la fiche de consultation d’une entrée envoyée (`src/ficheConsultation.js`, rubrique Traçabilité).
 
 **SIG4CEM est réservé aux agents connectés.** Sans connexion, le menu n'affiche ni nouvelle entrée, ni listes, ni compteurs :
 seulement « Connexion requise » et le bouton « Se connecter » (`renderMenuSansConnexion`). Les entrées déjà enregistrées

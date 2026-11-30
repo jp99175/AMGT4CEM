@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261130-1726'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261130-2137'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -114,6 +114,8 @@ const FICHIERS = [
   './src/ditpDiovLayer.js',
   './src/ditpDiovPicker.js',
   './src/ditpDiovPublicLayer.js',
+  './src/ficheConsultation.css',
+  './src/ficheConsultation.js',
   './src/horsLigne/ecran.js',
   './src/horsLigne/horsLigne.css',
   './src/horsLigne/indicateur.css',
@@ -180,7 +182,6 @@ const FICHIERS = [
   './src/signal/README.md',
   './src/signal/all.js',
   './src/signal/entries.js',
-  './src/signal/fiche.js',
   './src/signal/form.js',
   './src/signal/icone-objectif.svg',
   './src/signal/icone-punaise.svg',

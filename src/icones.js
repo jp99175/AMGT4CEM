@@ -31,6 +31,16 @@ window.AMGT4CEM_Icones = (function () {
     unir: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/><path d="M19 3v5M16.5 5.5h5"/>',
     soustraire: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5" stroke-dasharray="2 2"/><path d="M16.5 5.5h5"/>',
     modifier: '<path d="M4 18l5-8 5 5 6-9"/><circle cx="4" cy="18" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="14" cy="15" r="1.7"/><circle cx="20" cy="6" r="1.7"/>',
+    // Fiche de consultation d'une entrée (src/ficheConsultation.js)
+    chevronDroite: '<path d="M9 5l7 7-7 7"/>',
+    retour: '<path d="M20 12H4M10 6l-6 6 6 6"/>',
+    photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.8"/><path d="M3 17l5-5 4 4 3-3 6 6"/>',
+    texte: '<path d="M4 6h16M4 10h16M4 14h16M4 18h10"/>',
+    repere: '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    personnes: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="16.5" cy="8.5" r="2.5"/><path d="M16.5 13c2.6.3 4.5 2.7 4.5 5.5"/>',
+    horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    tracabilite: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 15.5h7M9 19h4"/>',
+    calendrier: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
   };
 
   /** Enveloppe SVG (viewBox 24, trait arrondi, currentColor) autour d'un contenu quelconque. */

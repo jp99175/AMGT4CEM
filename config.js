@@ -145,7 +145,7 @@ const AMGT4CEM_CONFIG = {
     carto: {
       title: 'AMGT4CEM – Carte du réseau métro',
       template: 'amgt-tpl-carto',
-      styles: ['./src/auth/auth.css'],
+      styles: ['./src/auth/auth.css', './src/ficheConsultation.css'],
       scripts: [
         './src/icones.js',
         './vendor/leaflet/leaflet.js',
@@ -174,6 +174,7 @@ const AMGT4CEM_CONFIG = {
         './src/auth/auth.js',
         './src/stockage.js',
         './src/auth/authUi.js',
+        './src/ficheConsultation.js',
         './src/signalementsLayer.js',
         './src/zoomThresholds.js',
         './src/selectionStore.js',
@@ -213,7 +214,7 @@ const AMGT4CEM_CONFIG = {
     signal: {
       title: 'SIG4CEM – Signalements et demandes',
       template: 'amgt-tpl-signal',
-      styles: ['./src/signal/signal.css', './src/annotate/annotate.css', './src/auth/auth.css'],
+      styles: ['./src/signal/signal.css', './src/annotate/annotate.css', './src/auth/auth.css', './src/ficheConsultation.css'],
       // Socle commun avec la carte AMGT4CEM, pour que la carte de choix du point affiche ce que ta sélection
       // locale affiche dans la carte (réseau, UrbIS Topo, Plans patrimoine ; jamais les points métier) :
       // mêmes modules, même ordre. Sans les menus, la recherche, les outils (mesure, ajout de point) ni les
@@ -274,7 +275,7 @@ const AMGT4CEM_CONFIG = {
         './src/annotate/editor.js',
         './src/annotate/annotate.js',
         './src/signal/form.js',
-        './src/signal/fiche.js',
+        './src/ficheConsultation.js',
         './src/signal/list.js',
         './src/signal/all.js',
         './src/signal/signal.js',

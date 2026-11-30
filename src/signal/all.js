@@ -5,6 +5,8 @@
  * SIG4CEM.All.count() -> nombre d'entrées (null si hors connexion) ; SIG4CEM.All.open({ back() })
  */
 (function () {
+/** « 2026-11-27 » → « 27.11.2026 » (affichage seulement) ; autre forme : telle quelle. */
+const jjmmaaaa = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}.${m[2]}.${m[1]}` : v; };
 const SIG = (window.SIG4CEM = window.SIG4CEM || {});
 const NS = (window.AMGT4CEM_Signalements = window.AMGT4CEM_Signalements || {});
 const h = SIG.h;
@@ -100,40 +102,25 @@ SIG.All = {
     const title = e.titre || (typeDef && typeDef.fr) || 'Entrée';
     const codeStatut = (e.traitement && e.traitement.statut) || 'NOUVEAU';
     const statutFr = ((D.vocab && D.vocab.statuts || []).find((x) => x.code === codeStatut) || {}).fr || '';
-    const meta = [e.dateObservation, e.lieu, statutFr, e.x == null ? 'sans position' : ''].filter(Boolean).join(' · ');
-    const dl = h('dl', { class: 'sig4cem-dl' });
-    const add = (k, v) => { if (v) dl.append(h('dt', { text: k }), h('dd', { text: v })); };
-    add('Description', e.description);
-    add('Rédacteur', e.redacteurNom || e.redacteur);
-    add('Contributeurs', (e.contributeursNoms || []).filter((n) => n !== (e.redacteurNom || e.redacteur)).join(', '));
+    const meta = [jjmmaaaa(e.dateObservation), e.lieu, statutFr, e.x == null ? 'sans position' : ''].filter(Boolean).join(' · ');
     const rest = h('div', { class: 'sig4cem-row__rest' },
       nd ? h('span', { class: 'sig4cem-row__nd', text: nd }) : null,
       h('span', { class: 'sig4cem-row__meta', text: meta }),
       h('span', { class: 'sig4cem-row__status sig4cem-row__status--ok', text: ident }));
-    // Barre d'actions identique à celle du pop-up de la carte : Modifier | PDF | ⋮ (suppression).
-    const actions = AMGT4CEM_BarreActions.creer({
-      reference: e.reference, version: e.version, titre: title, redacteur: e.redacteur, statut: codeStatut,
-      onStatut: () => this.open(ctx),
-      modifier: { onClick: () => ctx.revise(e.reference) },
-      onSupprime: () => this.open(ctx),
-    });
     const vign = h('div', { class: `sig4cem-row__vign${e.nbPieces ? '' : ' sig4cem-row__vign--vide'}`, text: e.nbPieces ? '' : 'sans photo' });
     if (e.nbPieces && SIG.vignetteServeur) SIG.vignetteServeur(e).then((url) => { if (url) vign.style.backgroundImage = `url(${url})`; }).catch(() => {});
-    const details = h('details', { class: 'sig4cem-listrow__details' }, h('summary', {}, vign, h('strong', { class: 'sig4cem-row__title', text: e.reference ? `${e.reference} : ${title}` : title }), rest), actions);
-    // À l'ouverture : la fiche complète lue sur le serveur ; sans réseau, le résumé de l'index.
-    let charge = false;
-    details.addEventListener('toggle', async () => {
-      if (!details.open || charge) return;
-      charge = true;
-      try {
-        details.insertBefore(await SIG.Fiche.afficher(e.reference), actions);
-      } catch (err) {
-        console.warn('[SIG4CEM] Fiche non lue :', err);
-        details.insertBefore(dl, actions);
-        charge = false;
-      }
-    });
-    return h('li', { class: 'sig4cem-listrow' }, details);
+    // Un toucher ouvre la fiche complète (src/ficheConsultation.js), par-dessus la liste ; la barre Modifier | PDF | ⋮ y est.
+    const body = h('div', { class: 'sig4cem-row__body' }, h('strong', { class: 'sig4cem-row__title', text: e.reference ? `${e.reference} : ${title}` : title }), rest);
+    const ouvrir = h('button', { type: 'button', class: 'sig4cem-listrow__fiche', 'aria-label': `Ouvrir la fiche ${e.reference}` }, vign, body);
+    ouvrir.insertAdjacentHTML('beforeend', `<span class="sig4cem-listrow__chevron" aria-hidden="true">${AMGT4CEM_Icones.svg('chevronDroite', { taille: 22, trait: 1.4 })}</span>`);
+    ouvrir.addEventListener('click', () => AMGT4CEM_FicheConsultation.ouvrir({
+      reference: e.reference,
+      resume: e,
+      modifier: { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => ctx.revise(e.reference)) },
+      onStatut: () => this.open(ctx),
+      onSupprime: () => this.open(ctx),
+    }));
+    return h('li', { class: 'sig4cem-listrow' }, ouvrir);
   },
 };
 })();

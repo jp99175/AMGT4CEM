@@ -196,6 +196,11 @@ html[data-app="signal"] body {
 .sig4cem-listrow input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; flex: none; }
 .sig4cem-listrow__open { flex: 1; min-width: 0; padding: 0; text-align: left; font: inherit; background: none; border: none; cursor: pointer; }
 .sig4cem-listrow__details { flex: 1; min-width: 0; }
+/* Entrée envoyée : toute la ligne ouvre la fiche complète (src/ficheConsultation.js) ; chevron › à droite. */
+.sig4cem-listrow__fiche { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+.sig4cem-listrow__fiche .sig4cem-row__body { flex: 1 1 auto; min-width: 0; }
+.sig4cem-listrow__chevron { flex: none; display: flex; width: 24px; color: #0b5c75; }
+.sig4cem-listrow__fiche:focus-visible { outline: 2px solid #0b5c75; outline-offset: 4px; border-radius: 4px; }
 .sig4cem-listrow__details summary { cursor: pointer; }
 .sig4cem-row__actions { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .sig4cem-row__actions .sig4cem-trash { margin-left: auto; }
