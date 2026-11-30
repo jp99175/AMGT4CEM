@@ -380,20 +380,13 @@ const Fiche = {
       return s;
     }
     const ligne = el('div', 'amgt-fc__loc');
-    const src = this._imageCarte(d.x, d.y);
-    if (src) {
-      const vue = el('button', 'amgt-fc__minicarte');
-      vue.type = 'button';
-      vue.setAttribute('aria-label', 'Voir sur la carte');
-      const img = el('img');
-      img.alt = '';
-      img.loading = 'lazy';
-      img.addEventListener('error', () => vue.remove());
-      img.src = src;
-      vue.append(img, el('span', 'amgt-fc__punaise'));
-      vue.addEventListener('click', () => this._voir());
-      ligne.append(vue);
-    }
+    const vue = el('button', 'amgt-fc__minicarte');
+    vue.type = 'button';
+    vue.setAttribute('aria-label', 'Voir sur la carte');
+    vue.append(el('span', 'amgt-fc__punaise'));
+    vue.addEventListener('click', () => this._voir());
+    ligne.append(vue);
+    this._miniCarte(vue, d.x, d.y).catch((err) => { console.warn('[AMGT4CEM] Mini-carte non affichée :', err); vue.remove(); });
     const lien = el('button', 'amgt-fc__lien');
     lien.type = 'button';
     lien.append(el('span', '', 'Voir sur la carte'));
@@ -404,17 +397,80 @@ const Fiche = {
     return s;
   },
 
-  /** Extrait du fond UrbIS (WMS en Lambert 72) : 240 × 140 m autour du point, image 2× pour les écrans fins. */
-  _imageCarte(x, y) {
-    const u = window.AMGT4CEM_CONFIG && AMGT4CEM_CONFIG.basemaps && AMGT4CEM_CONFIG.basemaps.urbis;
-    if (!u || !u.url || !u.layers) return null;
-    const dx = 120, dy = 70;
-    const q = new URLSearchParams({
-      SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: u.layers, STYLES: '',
-      CRS: 'EPSG:31370', BBOX: [x - dx, y - dy, x + dx, y + dy].map((v) => Math.round(v)).join(','),
-      WIDTH: '336', HEIGHT: '196', FORMAT: u.format || 'image/png',
+  /**
+   * Mini-carte : extrait du fond UrbIS gris centré sur le point, fait des MÊMES tuiles que la grande carte (WMTS, grille
+   * Lambert 72, niveau 11 ≈ 0,54 m par pixel, soit environ 180 × 105 m), lues d'abord sur l'appareil si elles y sont
+   * gardées (carte hors ligne). Si les tuiles ne répondent pas, ou en mode « WMS seul », une image WMS unique les remplace.
+   * Rien ne s'affiche si aucune image ne charge (l'élément est retiré, « Voir sur la carte » reste).
+   */
+  async _miniCarte(vue, x, y) {
+    // AMGT4CEM_CONFIG, AMGT4CEM_Services et AMGT4CEM_LambertGrid sont des « const » globales (config.js…) : elles ne sont
+    // PAS des propriétés de window, d'où typeof plutôt que window.X.
+    const C = typeof AMGT4CEM_CONFIG !== 'undefined' ? AMGT4CEM_CONFIG : null;
+    if (!C) throw new Error('configuration absente');
+    if (!(C.basemaps && C.basemaps.urbis) && typeof AMGT4CEM_Services !== 'undefined') {
+      await AMGT4CEM_Services.load(); // page Saisie : les services ne sont chargés qu'à l'ouverture de la carte de choix
+    }
+    const u = C.basemaps && C.basemaps.urbis;
+    const G = typeof AMGT4CEM_LambertGrid !== 'undefined' ? AMGT4CEM_LambertGrid : null;
+    if (!u || !G) throw new Error('fond UrbIS non configuré');
+    const L_ = 336, H_ = 196; // pixels d'image (affichés en 168 × 98 : net sur les écrans fins)
+    const z = 11;
+    const res = G.resolution(z);
+    const t = u.tuiles;
+    const toile = el('div', 'amgt-fc__minicarte-toile');
+    vue.prepend(toile);
+    const wms = () => {
+      if (!u.url || !u.layers) return Promise.reject(new Error('WMS UrbIS non configuré'));
+      const dx = (L_ / 2) * res, dy = (H_ / 2) * res;
+      const q = new URLSearchParams({
+        SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetMap', LAYERS: u.layers, STYLES: '',
+        CRS: 'EPSG:31370', BBOX: [x - dx, y - dy, x + dx, y + dy].map((v) => Math.round(v)).join(','),
+        WIDTH: String(L_), HEIGHT: String(H_), FORMAT: u.format || 'image/png',
+      });
+      return this._image(toile, `${u.url}${u.url.includes('?') ? '&' : '?'}${q}`, 0, 0, L_, H_);
+    };
+    if (!t || t.type !== 'wmts-kvp' || !t.url) return wms();
+    // Position du point dans la grille des tuiles (origine en haut à gauche, lignes vers le bas).
+    const px = (x - G.GRILLE.origine[0]) / res;
+    const py = (G.GRILLE.origine[1] - y) / res;
+    const T = G.GRILLE.taille;
+    const x0 = px - L_ / 2, y0 = py - H_ / 2;
+    const sep = t.url.includes('?') ? '&' : '?';
+    const urlTuile = (col, row) => `${t.url}${sep}service=WMTS&request=GetTile&version=1.0.0&layer=${encodeURIComponent(t.layer)}&style=`
+      + `&tilematrixset=${encodeURIComponent(t.tileMatrixSet)}&tilematrix=${encodeURIComponent(t.tileMatrixSet)}:${z}`
+      + `&tilerow=${row}&tilecol=${col}&format=${encodeURIComponent(t.format || 'image/png')}`;
+    const HL = typeof AMGT4CEM_HorsLigne !== 'undefined' ? AMGT4CEM_HorsLigne : null;
+    const taches = [];
+    for (let row = Math.floor(y0 / T); row <= Math.floor((y0 + H_) / T); row++) {
+      for (let col = Math.floor(x0 / T); col <= Math.floor((x0 + L_) / T); col++) {
+        const gauche = col * T - x0, haut = row * T - y0;
+        taches.push((async () => {
+          const blob = HL && HL.possede(z, col, row) ? await HL.lire(z, col, row) : null;
+          if (blob) return this._image(toile, this._url(blob), gauche, haut, T, T).catch(() => this._image(toile, urlTuile(col, row), gauche, haut, T, T));
+          return this._image(toile, urlTuile(col, row), gauche, haut, T, T);
+        })());
+      }
+    }
+    try {
+      await Promise.all(taches);
+    } catch (err) {
+      toile.textContent = '';
+      return wms();
+    }
+  },
+
+  /** Place une image dans la mini-carte ; la promesse est tenue au chargement, rejetée en cas d'erreur. */
+  _image(toile, src, gauche, haut, l, h) {
+    return new Promise((ok, ko) => {
+      const img = el('img');
+      img.alt = '';
+      img.style.cssText = `left:${gauche}px;top:${haut}px;width:${l}px;height:${h}px`;
+      img.onload = () => ok();
+      img.onerror = () => { img.remove(); ko(new Error(`image non chargée : ${src.slice(0, 120)}`)); };
+      img.src = src;
+      toile.append(img);
     });
-    return `${u.url}${u.url.includes('?') ? '&' : '?'}${q.toString()}`;
   },
 
   _voir() {
