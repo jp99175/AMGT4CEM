@@ -399,7 +399,7 @@ const Fiche = {
 
   /**
    * Mini-carte : extrait du fond UrbIS gris centré sur le point, fait des MÊMES tuiles que la grande carte (WMTS, grille
-   * Lambert 72, niveau 11 ≈ 0,54 m par pixel, soit environ 180 × 105 m), lues d'abord sur l'appareil si elles y sont
+   * Lambert 72, niveau 11 ≈ 0,54 m par pixel ; largeur visible selon le cadre, hauteur ≈ 80 m), lues d'abord sur l'appareil si elles y sont
    * gardées (carte hors ligne). Si les tuiles ne répondent pas, ou en mode « WMS seul », une image WMS unique les remplace.
    * Rien ne s'affiche si aucune image ne charge (l'élément est retiré, « Voir sur la carte » reste).
    */
@@ -414,7 +414,9 @@ const Fiche = {
     const u = C.basemaps && C.basemaps.urbis;
     const G = typeof AMGT4CEM_LambertGrid !== 'undefined' ? AMGT4CEM_LambertGrid : null;
     if (!u || !G) throw new Error('fond UrbIS non configuré');
-    const L_ = 336, H_ = 196; // pixels d'image (affichés en 168 × 98 : net sur les écrans fins)
+    // Image de 1800 × 300 px affichée à moitié (900 × 150), centrée sur le point : elle remplit la largeur du cadre quelle
+    // qu'elle soit (téléphone portrait ou paysage, panneau de l'ordinateur), même après une rotation, sans rien recalculer.
+    const L_ = 1800, H_ = 300;
     const z = 11;
     const res = G.resolution(z);
     const t = u.tuiles;
