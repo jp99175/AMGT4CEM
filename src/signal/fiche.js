@@ -59,6 +59,12 @@ SIG.Fiche = {
     ligne('Rédigée par', [f.redacteurNom || f.redacteur, f.redacteurTri ? `[${f.redacteurTri}]` : ''].filter(Boolean).join(' '));
     ligne('Créée le', jour(f.creeLe));
     ligne('Contributeurs', (f.contributeursNoms || []).join(', '));
+    const pieces = Array.isArray(f.pieces) ? f.pieces : [];
+    if (pieces.length) {
+      const galerie = h('div', { class: 'sig4cem-gallery' });
+      zone.append(h('p', { class: 'sig4cem-fiche__etiquette', text: pieces.length > 1 ? 'Photos' : 'Photo' }), galerie);
+      for (const [i, piece] of pieces.entries()) galerie.append(this._photo(reference, piece, i));
+    }
     if (journal.length) {
       zone.append(h('p', { class: 'sig4cem-fiche__etiquette', text: 'Historique' }));
       for (const ev of journal) {
@@ -69,12 +75,6 @@ SIG.Fiche = {
         const com = ev.commentaire ? ` « ${ev.commentaire} »` : '';
         zone.append(h('p', { class: 'sig4cem-fiche__histo', text: `${quand} · ${qui} : ${statutFr(ev.de)} → ${statutFr(ev.vers)}${motif}${com}` }));
       }
-    }
-    const pieces = Array.isArray(f.pieces) ? f.pieces : [];
-    if (pieces.length) {
-      const galerie = h('div', { class: 'sig4cem-gallery' });
-      zone.append(h('p', { class: 'sig4cem-fiche__etiquette', text: pieces.length > 1 ? 'Photos' : 'Photo' }), galerie);
-      for (const [i, piece] of pieces.entries()) galerie.append(this._photo(reference, piece, i));
     }
     return zone;
   },
