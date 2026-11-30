@@ -303,7 +303,9 @@ const AMGT4CEM_SignalementsLayer = {
     const natureTexte = ((type && type.fr) || (nature && nature.fr) || '').toLocaleUpperCase('fr-BE'); // le type (Avarie, Constat…), à défaut la nature
     const nd = natureTexte ? `(${natureTexte}${domaine ? ` – ${domaine}` : ''})` : (domaine ? `(${domaine})` : '');
     if (nd) cadre.append(p(nd, 'amgt-sig-popup__kind'));
-    const meta = [s.dateObservation, s.lieu, s.nbPieces ? `${s.nbPieces} photo${s.nbPieces > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const codeStatut = (s.traitement && s.traitement.statut) || 'NOUVEAU';
+    const statutFr = ((vocab.statuts || []).find((x) => x.code === codeStatut) || {}).fr || '';
+    const meta = [s.dateObservation, s.lieu, statutFr].filter(Boolean).join(' · ');
     if (meta) cadre.append(p(meta, 'amgt-sig-popup__meta'));
     const quand = day(s.modifieLe || s.recuLe);
     const ident = [`v0.${String(s.version || 1).padStart(2, '0')}`, quand ? `du ${quand}` : '', s.redacteurTri ? `[${s.redacteurTri}]` : ''].filter(Boolean).join(' ');
@@ -315,6 +317,8 @@ const AMGT4CEM_SignalementsLayer = {
       version: s.version,
       titre: s.titre,
       redacteur: s.redacteur,
+      statut: codeStatut,
+      onStatut: async () => { this._map.closePopup(); await this.refresh(); const m = this._markers && this._markers[s.reference]; if (m) m.openPopup(); },
       modifier: { href: AMGT4CEM_Router.url('signal', { edit: s.reference }) },
       onMenu: () => { if (this._map && this._map._popup) this._map._popup.update(); },
       onSupprime: async () => { this._map.closePopup(); await this.refresh(); },

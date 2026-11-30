@@ -1068,14 +1068,36 @@ async function entreeDepuisArchive(buffer, reference, recuLe, deposePar) {
   try { return entreeIndex(JSON.parse(new TextDecoder().decode(octets)), reference, recuLe, deposePar); } catch (err) { return null; }
 }
 
-/** Ajoute ou remplace une entrée de l'index (écriture conditionnelle, comme le référentiel). */
+// Statut de traitement (workflow) d'une entrée : vocabulaire du noyau conceptuel V1 (section 9). FUSIONNE arrive avec les doublons (étape 2).
+const STATUTS_TRAITEMENT = ['NOUVEAU', 'A_OBJECTIVER', 'EN_ANALYSE', 'EN_ATTENTE', 'EN_SURVEILLANCE', 'EN_TRAITEMENT', 'CLOTURE'];
+const MOTIFS_CLOTURE = ['TRAITE', 'SANS_SUITE', 'RISQUE_ACCEPTE', 'TRANSFERE'];
+
+/** Dernier événement du journal d'une entrée (les noms de fichiers sont classés par date), ou null. */
+async function dernierEvenement(env, reference) {
+  const cles = [];
+  let curseur;
+  do {
+    const page = await env.DEPOTS.list({ prefix: `${BASE}/${reference}/journal/`, cursor: curseur });
+    for (const o of page.objects) cles.push(o.key);
+    curseur = page.truncated ? page.cursor : undefined;
+  } while (curseur);
+  cles.sort();
+  for (let i = cles.length - 1; i >= 0; i--) {
+    const o = await env.DEPOTS.get(cles[i]);
+    if (!o) continue;
+    try { return await o.json(); } catch (err) { /* illisible : on remonte */ }
+  }
+  return null;
+}
+
+/** Ajoute ou remplace une entrée de l'index (écriture conditionnelle, comme le référentiel). Le statut de traitement déjà inscrit est conservé. */
 async function majIndex(env, entrees) {
   for (let essai = 0; essai < 5; essai++) {
     const obj = await env.DEPOTS.get(INDEX_KEY);
     const idx = obj ? await obj.json() : { signalements: [] };
     for (const e of entrees) {
       const i = idx.signalements.findIndex((x) => x.reference === e.reference);
-      if (i >= 0) idx.signalements[i] = e; else idx.signalements.push(e);
+      if (i >= 0) { if (idx.signalements[i].traitement && !e.traitement) e.traitement = idx.signalements[i].traitement; idx.signalements[i] = e; } else idx.signalements.push(e);
     }
     idx.date = new Date().toISOString();
     const onlyIf = obj ? { etagMatches: obj.etag } : { etagDoesNotMatch: '*' };
@@ -1188,6 +1210,79 @@ async function routeDepot(request, env, url) {
     const o = await env.DEPOTS.get(`${BASE}/${mPhoto[1]}/pieces/${nom}`);
     if (!o) throw new HttpError(404, 'Photo introuvable.');
     return { status: 200, raw: o.body, type: nom.endsWith('.png') ? 'image/png' : 'image/jpeg', headers: { 'Cache-Control': 'private, max-age=300' } };
+  }
+  // Journal d'une entrée : un petit fichier par événement (jamais réécrit), lisible par tout agent connecté.
+  const mJournal = /^\/signalements\/(\d{4}-\d{4})\/journal$/.exec(url.pathname);
+  if (request.method === 'GET' && mJournal) {
+    await intervenantCourant(request, env);
+    const ix = await env.DEPOTS.get(INDEX_KEY);
+    const idx = ix ? await ix.json() : { signalements: [] };
+    const e = idx.signalements.find((x) => x.reference === mJournal[1]);
+    if (!e) throw new HttpError(404, 'Entrée inconnue.');
+    const { ref } = await chargerRef(env);
+    const nomDe = (m) => { const u = ref.intervenants.find((x) => x.matricule === m); return u && (u.prenom || u.nom) ? `${u.prenom} ${u.nom}`.trim() : m; };
+    const triDe = (m) => { const u = ref.intervenants.find((x) => x.matricule === m); return u && u.trigramme ? String(u.trigramme).toUpperCase() : null; };
+    const cles = [];
+    let curseur;
+    do {
+      const page = await env.DEPOTS.list({ prefix: `${BASE}/${mJournal[1]}/journal/`, cursor: curseur });
+      for (const o of page.objects) cles.push(o.key);
+      curseur = page.truncated ? page.cursor : undefined;
+    } while (curseur);
+    cles.sort();
+    const evenements = [];
+    for (const cle of cles) {
+      const o = await env.DEPOTS.get(cle);
+      if (!o) continue;
+      try { const ev = await o.json(); evenements.push({ ...ev, auteurNom: ev.auteur ? nomDe(ev.auteur) : null, auteurTri: ev.auteur ? triDe(ev.auteur) : null }); } catch (err) { /* fichier illisible : ignoré */ }
+    }
+    return { status: 200, body: { reference: mJournal[1], evenements } };
+  }
+  // Changement de statut de traitement : tout agent connecté. Le matricule vient de la connexion et l'heure du serveur.
+  const mStatut = /^\/signalements\/(\d{4}-\d{4})\/statut$/.exec(url.pathname);
+  if (request.method === 'POST' && mStatut) {
+    const moi = await intervenantCourant(request, env);
+    let demande;
+    try { demande = await request.json(); } catch (err) { throw new HttpError(400, 'Demande illisible.'); }
+    const vers = String((demande && demande.statut) || '');
+    const commentaire = String((demande && demande.commentaire) || '').trim().slice(0, 500);
+    const motif = demande && demande.motif ? String(demande.motif) : null;
+    if (!STATUTS_TRAITEMENT.includes(vers)) throw new HttpError(400, 'Statut inconnu.');
+    if (vers === 'CLOTURE' && !MOTIFS_CLOTURE.includes(motif)) throw new HttpError(400, 'Une clôture exige un motif.');
+    for (let essai = 0; essai < 5; essai++) {
+      const obj = await env.DEPOTS.get(INDEX_KEY);
+      if (!obj) throw new HttpError(404, 'Entrée inconnue.');
+      const idx = await obj.json();
+      const e = idx.signalements.find((x) => x.reference === mStatut[1] && !estSupprime(x));
+      if (!e) throw new HttpError(404, 'Entrée inconnue ou supprimée.');
+      const de = (e.traitement && e.traitement.statut) || 'NOUVEAU';
+      if (de === 'FUSIONNE') throw new HttpError(409, 'Cette entrée est un doublon : son statut ne se change pas.');
+      if (de === vers) throw new HttpError(409, 'Cette entrée a déjà ce statut.');
+      if (de === 'CLOTURE' && !commentaire) throw new HttpError(400, 'Rouvrir une entrée clôturée exige un commentaire.');
+      const maintenant = new Date();
+      const iso = maintenant.toISOString();
+      const evenement = { type: 'STATUT', date: iso, auteur: moi.matricule, de, vers, ...(vers === 'CLOTURE' ? { motif } : {}), ...(commentaire ? { commentaire } : {}) };
+      // 1. L'événement est écrit d'abord, dans un fichier à nom unique (créé seulement s'il n'existe pas : rien n'est jamais écrasé).
+      if (essai === 0) {
+        const base = iso.replace(/[-:T]/g, '').replace('.', '-').replace('Z', '');
+        let ecrit = false;
+        for (let k = 0; k < 5 && !ecrit; k++) {
+          const alea = Math.random().toString(36).slice(2, 6);
+          const cle = `${BASE}/${mStatut[1]}/journal/${base}_${moi.matricule}_${alea}.json`;
+          ecrit = !!(await env.DEPOTS.put(cle, JSON.stringify(evenement, null, 2), { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' } }));
+        }
+        if (!ecrit) throw new HttpError(503, 'Journal occupé, réessayez.');
+      }
+      // 2. Le statut courant est recopié dans l'index (le journal reste la référence : il permet de refaire l'index).
+      // Le statut recopié est celui du DERNIER événement du journal (pas forcément le mien si deux changements se croisent).
+      const dernier = (await dernierEvenement(env, mStatut[1])) || evenement;
+      e.traitement = { statut: dernier.vers, ...(dernier.vers === 'CLOTURE' && dernier.motif ? { motif: dernier.motif } : {}), le: dernier.date, par: dernier.auteur };
+      idx.date = iso;
+      if (await env.DEPOTS.put(INDEX_KEY, JSON.stringify(idx), { onlyIf: { etagMatches: obj.etag }, httpMetadata: { contentType: 'application/json' } })) {
+        return { status: 200, body: { ok: true, reference: e.reference, traitement: e.traitement } };
+      }
+    }
+    throw new HttpError(503, 'Index occupé, réessayez. Le changement est enregistré dans le journal.');
   }
   // Rapport PDF d'une entrée : celui de la version demandée (`?v=N`), à défaut de la dernière (fabriqué à l'envoi, rangé dans revisions/).
   const mPdf = /^\/signalements\/(\d{4}-\d{4})\/pdf$/.exec(url.pathname);

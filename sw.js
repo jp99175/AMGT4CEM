@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261129-2124'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261130-1716'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -92,6 +92,7 @@ const FICHIERS = [
   './src/annotate/icons/icone-rot-horaire.svg',
   './src/annotate/icons/icone-rot-libre.svg',
   './src/annotate/icons/icone-selection.svg',
+  './src/annotate/icons/icone-statut.svg',
   './src/annotate/icons/icone-telecharger.svg',
   './src/annotate/icons/icone-texte.svg',
   './src/annotate/icons/icone-trois-points.svg',

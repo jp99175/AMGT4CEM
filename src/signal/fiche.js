@@ -24,10 +24,18 @@ function appel(reference, suite, blob) {
 SIG.Fiche = {
   async afficher(reference) {
     const f = await appel(reference, 'fiche');
-    return this.construire(reference, f);
+    // Historique des statuts et libellés : sans eux la fiche s'affiche quand même.
+    const [journal, vocab] = await Promise.all([
+      appel(reference, 'journal').then((r) => r.evenements || []).catch(() => []),
+      AMGT4CEM_BarreActions.vocabulaire().catch(() => ({})),
+    ]);
+    return this.construire(reference, f, { journal, vocab });
   },
 
-  construire(reference, f) {
+  construire(reference, f, extra) {
+    const { journal = [], vocab = {} } = extra || {};
+    const statutFr = (code) => ((vocab.statuts || []).find((s) => s.code === code) || {}).fr || code;
+    const motifFr = (code) => ((vocab.motifsCloture || []).find((m) => m.code === code) || {}).fr || code;
     const h = SIG.h;
     const zone = h('div', { class: 'sig4cem-fiche' });
     const ligne = (etiquette, valeur) => {
@@ -37,6 +45,8 @@ SIG.Fiche = {
     if (f.description) {
       zone.append(h('p', { class: 'sig4cem-fiche__etiquette', text: 'Description' }), h('p', { class: 'sig4cem-fiche__description', text: f.description }));
     }
+    const dernier = journal.length ? journal[journal.length - 1] : null;
+    ligne('Statut', statutFr(dernier ? dernier.vers : 'NOUVEAU') + (dernier && dernier.vers === 'CLOTURE' && dernier.motif ? ` (${motifFr(dernier.motif)})` : ''));
     ligne('Lieu', f.lieu);
     ligne('Observé le', jour(f.dateObservation));
     if (f.localisation) {
@@ -49,6 +59,17 @@ SIG.Fiche = {
     ligne('Rédigée par', [f.redacteurNom || f.redacteur, f.redacteurTri ? `[${f.redacteurTri}]` : ''].filter(Boolean).join(' '));
     ligne('Créée le', jour(f.creeLe));
     ligne('Contributeurs', (f.contributeursNoms || []).join(', '));
+    if (journal.length) {
+      zone.append(h('p', { class: 'sig4cem-fiche__etiquette', text: 'Historique' }));
+      for (const ev of journal) {
+        const d = new Date(ev.date);
+        const quand = Number.isNaN(d.getTime()) ? '' : `${jour(ev.date)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const qui = [ev.auteurNom || ev.auteur, ev.auteurTri ? `[${ev.auteurTri}]` : ''].filter(Boolean).join(' ');
+        const motif = ev.motif ? ` (${motifFr(ev.motif)})` : '';
+        const com = ev.commentaire ? ` « ${ev.commentaire} »` : '';
+        zone.append(h('p', { class: 'sig4cem-fiche__histo', text: `${quand} · ${qui} : ${statutFr(ev.de)} → ${statutFr(ev.vers)}${motif}${com}` }));
+      }
+    }
     const pieces = Array.isArray(f.pieces) ? f.pieces : [];
     if (pieces.length) {
       const galerie = h('div', { class: 'sig4cem-gallery' });

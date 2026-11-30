@@ -1376,6 +1376,7 @@ html, body {
 .amgt-ic--pdf { -webkit-mask-image: url(src/annotate/icons/icone-pdf.svg); mask-image: url(src/annotate/icons/icone-pdf.svg); }
 .amgt-ic--telecharger { -webkit-mask-image: url(src/annotate/icons/icone-telecharger.svg); mask-image: url(src/annotate/icons/icone-telecharger.svg); }
 .amgt-ic--points { -webkit-mask-image: url(src/annotate/icons/icone-trois-points.svg); mask-image: url(src/annotate/icons/icone-trois-points.svg); }
+.amgt-ic--statut { -webkit-mask-image: url(src/annotate/icons/icone-statut.svg); mask-image: url(src/annotate/icons/icone-statut.svg); }
 .amgt-ic--poubelle { width: 20px; -webkit-mask-image: url(src/annotate/icons/icone-poubelle.svg); mask-image: url(src/annotate/icons/icone-poubelle.svg); }
 .amgt-sig-menu { border-top: 1px solid #d5dde3; margin-top: 6px; }
 .amgt-sig-menu__item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 4px 4px; background: none; border: none; font: inherit; font-size: 15px; color: #0b5c75; text-align: left; cursor: pointer; }
@@ -1397,3 +1398,17 @@ html, body {
 /* Pop-up de la carte : titre cliquable avec flèche ▶ / ▼ (comme le triangle des listes) */
 .amgt-sig-popup__titre { cursor: pointer; }
 .amgt-sig-popup__fleche { display: inline-block; width: 1.1em; font-size: 11px; color: #52606d; }
+
+/* Fenêtre « Changer le statut » */
+.amgt-dlg { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4); padding: 16px; }
+.amgt-dlg__boite { width: 100%; max-width: 360px; max-height: 100%; overflow: auto; box-sizing: border-box; padding: 16px; background: #fff; border-radius: 8px; font-size: 15px; }
+.amgt-dlg__titre { margin: 0 0 10px; font-size: 16px; }
+.amgt-dlg__radio { display: block; padding: 6px 0; }
+.amgt-dlg__radio input { width: 20px; height: 20px; vertical-align: middle; }
+.amgt-dlg__ligne { display: block; margin-top: 10px; font-size: 14px; color: #52606d; }
+.amgt-dlg__champ { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid #cbd2d9; border-radius: 6px; }
+.amgt-dlg__erreur { margin: 8px 0 0; color: #b42318; font-size: 14px; }
+.amgt-dlg__boutons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+.amgt-dlg__btn { padding: 8px 14px; font: inherit; font-size: 15px; background: #fff; border: 1px solid #0b5c75; border-radius: 6px; color: #0b5c75; cursor: pointer; }
+.amgt-dlg__btn--ok { background: #0b5c75; color: #fff; }
+.amgt-dlg__btn:disabled { opacity: 0.5; }

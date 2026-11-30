@@ -76,6 +76,22 @@ async function vignetteServeur(entry) {
 
 SIG.vignetteServeur = vignetteServeur; // aussi utilisée par la liste « Toutes les entrées » (all.js)
 
+/** Statuts de traitement des entrées, lus sur le serveur (index) et gardés 20 s : référence -> { statut, motif, le, par }. null sans connexion. */
+let statutsCache = null;
+async function statutsServeur() {
+  if (statutsCache && Date.now() - statutsCache.t < 20000) return statutsCache.p;
+  const p = (async () => {
+    if (!AMGT4CEM_Auth.session()) return null;
+    try {
+      const r = await AMGT4CEM_Auth.call('/signalements');
+      return new Map((r.signalements || []).map((e) => [e.reference, e.traitement || null]));
+    } catch (err) { return null; }
+  })();
+  statutsCache = { t: Date.now(), p };
+  return p;
+}
+SIG.statutsServeur = statutsServeur;
+
 function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -200,7 +216,9 @@ SIG.List = {
 
   _row(entry, selectable) {
     const photos = (entry.pieces || []).length;
-    const meta = [entry.titre ? ((NS.Depot.type(entry.type) || {}).fr || entry.label) : '', entry.dateObservation, entry.lieu, photos ? `${photos} photo${photos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    const envoyee = entry.statut === S.ENVOYE && !!entry.reference;
+    // Entrée envoyée : le statut de traitement (lu sur le serveur) remplace le nombre de photos.
+    const meta = [entry.titre ? ((NS.Depot.type(entry.type) || {}).fr || entry.label) : '', entry.dateObservation, entry.lieu, !envoyee && photos ? `${photos} photo${photos > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     const status = entry.statut === S.ERREUR
       ? h('span', { class: 'sig4cem-row__status sig4cem-row__status--erreur', text: `Envoi en erreur : ${entry.erreur || 'cause inconnue'}` })
       : entry.statut === S.FILE
@@ -219,9 +237,19 @@ SIG.List = {
     if ((entry.pieces || []).length) {
       vignetteDe(entry).then((url) => url || vignetteServeur(entry)).then((url) => { if (url) { vign.style.backgroundImage = `url(${url})`; } }).catch((err) => console.warn('[SIG4CEM] Vignette non calculée :', err));
     }
+    const metaEl = h('span', { class: 'sig4cem-row__meta', text: meta });
+    if (envoyee) {
+      statutsServeur().then((m) => {
+        const tr = m && m.get(entry.reference);
+        const code = (tr && tr.statut) || 'NOUVEAU';
+        const fr = ((NS.Depot.vocab && NS.Depot.vocab.statuts || []).find((x) => x.code === code) || {}).fr;
+        if (m && fr) metaEl.textContent = [meta, fr].filter(Boolean).join(' · ');
+        entry._statutTraitement = code;
+      }).catch(() => {});
+    }
     const rest = h('div', { class: 'sig4cem-row__rest' },
       nd ? h('span', { class: 'sig4cem-row__nd', text: nd }) : null,
-      h('span', { class: 'sig4cem-row__meta', text: meta }), ident, status);
+      metaEl, ident, status);
     const body = h('div', { class: 'sig4cem-row__body' }, titleEl, rest);
     const li = h('li', { class: 'sig4cem-listrow' });
     if (selectable) {
@@ -250,6 +278,7 @@ SIG.List = {
       // Barre d'actions identique à celle du pop-up de la carte : Modifier | PDF | ⋮ (suppression du système puis de cet appareil).
       const actions = entry.reference ? AMGT4CEM_BarreActions.creer({
         reference: entry.reference, version: entry.version, titre: entry.titre || entry.label || 'Entrée', redacteur: entry.redacteur,
+        statut: () => entry._statutTraitement, onStatut: async () => { statutsCache = null; await this.render(); },
         modifier: this.ctx.revise ? { onClick: () => this.ctx.revise(entry.reference) } : null,
         onSupprime: async () => { await SIG.Entries.remove(entry.id); await this.render(); },
       }) : null;

@@ -98,7 +98,9 @@ SIG.All = {
     const day = fmtDay(e.modifieLe || e.recuLe);
     const ident = [`v0.${String(e.version || 1).padStart(2, '0')}`, day ? `du ${day}` : '', e.redacteurTri ? `[${e.redacteurTri}]` : ''].filter(Boolean).join(' ');
     const title = e.titre || (typeDef && typeDef.fr) || 'Entrée';
-    const meta = [e.dateObservation, e.lieu, e.nbPieces ? `${e.nbPieces} photo${e.nbPieces > 1 ? 's' : ''}` : '', e.x == null ? 'sans position' : ''].filter(Boolean).join(' · ');
+    const codeStatut = (e.traitement && e.traitement.statut) || 'NOUVEAU';
+    const statutFr = ((D.vocab && D.vocab.statuts || []).find((x) => x.code === codeStatut) || {}).fr || '';
+    const meta = [e.dateObservation, e.lieu, statutFr, e.x == null ? 'sans position' : ''].filter(Boolean).join(' · ');
     const dl = h('dl', { class: 'sig4cem-dl' });
     const add = (k, v) => { if (v) dl.append(h('dt', { text: k }), h('dd', { text: v })); };
     add('Description', e.description);
@@ -110,7 +112,8 @@ SIG.All = {
       h('span', { class: 'sig4cem-row__status sig4cem-row__status--ok', text: ident }));
     // Barre d'actions identique à celle du pop-up de la carte : Modifier | PDF | ⋮ (suppression).
     const actions = AMGT4CEM_BarreActions.creer({
-      reference: e.reference, version: e.version, titre: title, redacteur: e.redacteur,
+      reference: e.reference, version: e.version, titre: title, redacteur: e.redacteur, statut: codeStatut,
+      onStatut: () => this.open(ctx),
       modifier: { onClick: () => ctx.revise(e.reference) },
       onSupprime: () => this.open(ctx),
     });

@@ -88,5 +88,70 @@
       "domaines": [],
       "fichier": "amiante"
     }
+  ],
+  "statuts": [
+    {
+      "code": "NOUVEAU",
+      "fr": "Nouveau",
+      "nl": "Nieuw"
+    },
+    {
+      "code": "A_OBJECTIVER",
+      "fr": "À objectiver",
+      "nl": "Te objectiveren"
+    },
+    {
+      "code": "EN_ANALYSE",
+      "fr": "En analyse",
+      "nl": "In analyse"
+    },
+    {
+      "code": "EN_ATTENTE",
+      "fr": "En attente",
+      "nl": "In afwachting"
+    },
+    {
+      "code": "EN_SURVEILLANCE",
+      "fr": "En surveillance",
+      "nl": "Onder toezicht"
+    },
+    {
+      "code": "EN_TRAITEMENT",
+      "fr": "En traitement",
+      "nl": "In behandeling"
+    },
+    {
+      "code": "CLOTURE",
+      "fr": "Clôturé",
+      "nl": "Afgesloten"
+    },
+    {
+      "code": "FUSIONNE",
+      "fr": "Fusionné",
+      "nl": "Samengevoegd",
+      "masque": true
+    }
+  ],
+  "motifsCloture": [
+    {
+      "code": "TRAITE",
+      "fr": "Traité",
+      "nl": "Behandeld"
+    },
+    {
+      "code": "SANS_SUITE",
+      "fr": "Sans suite",
+      "nl": "Zonder gevolg"
+    },
+    {
+      "code": "RISQUE_ACCEPTE",
+      "fr": "Risque accepté",
+      "nl": "Risico aanvaard"
+    },
+    {
+      "code": "TRANSFERE",
+      "fr": "Transféré",
+      "nl": "Overgedragen"
+    }
   ]
 }

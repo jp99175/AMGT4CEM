@@ -258,3 +258,4 @@ html[data-app="signal"] body {
 .sig4cem-photo-card--grande .sig4cem-photo--lecture { width: 100%; height: auto; cursor: zoom-out; }
 .sig4cem-photo-card--grande .sig4cem-photo--lecture img { width: 100%; height: auto; object-fit: contain; }
 .sig4cem-photo-card--grande .sig4cem-photo__overlay { height: 100%; }
+.sig4cem-fiche__histo { font-size: 13px; margin: 2px 0; }
