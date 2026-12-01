@@ -90,14 +90,21 @@ SIG.Form = {
     f.btnSend = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--primary sig4cem-btn--enr' });
     f.btnSend.innerHTML = `${ico('envoyer')}<span>Enregistrer et envoyer</span>`;
     f.title = h('h2', { text: 'Nouvelle entrée' });
+    // Bandeau comme celui de la fiche de consultation ; la flèche fait comme « Annuler les modifications ».
+    f.retour = h('button', { type: 'button', class: 'sig4cem-form__retour', title: 'Annuler les modifications', 'aria-label': 'Annuler les modifications' });
+    f.retour.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('retour', { taille: 26, trait: 1.4 }) : '←';
+    f.retour.addEventListener('click', () => f.btnCancel.click());
     this.el = h('section', { class: 'sig4cem-screen sig4cem-screen--form sig4cem-hidden' },
-      f.title,
+      h('header', { class: 'sig4cem-form__bandeau' }, f.retour, f.title),
       f.fields,
       h('div', { class: 'sig4cem-actions' }, f.btnLocal, f.btnSend),
       f.btnCancel);
     document.getElementById('sig4cem-root').append(this.el);
 
     f.type.addEventListener('change', () => this._onType());
+    // Modification en cours (pour demander confirmation avant d'abandonner).
+    this.el.addEventListener('input', () => { this.modifie = true; });
+    this.el.addEventListener('change', () => { this.modifie = true; });
     f.btnCamera.addEventListener('click', () => f.camera.click());
     f.btnFiles.addEventListener('click', () => f.files.click());
     f.pin.addEventListener('click', () => f.pos.click()); // la punaise ouvre aussi le choix du point
@@ -134,6 +141,7 @@ SIG.Form = {
   async _addPhoto(file) {
     try {
       const me = AMGT4CEM_Auth.session();
+      this.modifie = true;
       this.photos.push(await AMGT4CEM_Annotate.Store.add(this.entryId, file, me ? me.utilisateur.matricule : null));
       await this._renderPhotos();
     } catch (err) {
@@ -184,6 +192,7 @@ SIG.Form = {
       rm.innerHTML = retiree ? ICO('annuler') : '✕';
       rm.addEventListener('click', async (e) => {
         e.stopPropagation();
+        this.modifie = true;
         if (retiree) this.retirees.delete(meta.id); else this.retirees.add(meta.id);
         await this._renderPhotos();
       });
@@ -198,6 +207,7 @@ SIG.Form = {
       if (!retiree) {
         const choisir = async () => {
           if (estCouverture) return;
+          this.modifie = true;
           this.couverture = this._actives()[0] && this._actives()[0].id === meta.id ? null : meta.id;
           await this._renderPhotos();
         };
@@ -214,6 +224,7 @@ SIG.Form = {
           if (v == null) return;
           this.couvertureCadrage = v;
           this.cadrageDe = meta.id;
+          this.modifie = true;
         });
         thumb.append(badge);
       }
@@ -230,6 +241,7 @@ SIG.Form = {
       });
       // Pivoter / recadrer : la photo d'origine n'est pas touchée ; le calque d'annotations est recalculé dans le nouveau cadre.
       const appliquerMep = async (mep) => {
+        this.modifie = true;
         await AMGT4CEM_Annotate.Store.setMep(meta.id, mep);
         if (record.traits && record.traits.length) {
           const png = await AMGT4CEM_Annotate.overlayPng(record.traits, meta.largeur, meta.hauteur, mep);
@@ -238,6 +250,7 @@ SIG.Form = {
         await this._renderPhotos();
       };
       const ouvrirEditeur = (o) => AMGT4CEM_Annotate.open(record.blob, record.traits || [], async (traits, mep) => {
+        this.modifie = true;
         await AMGT4CEM_Annotate.Store.setMep(meta.id, mep);
         const png = await AMGT4CEM_Annotate.overlayPng(traits, meta.largeur, meta.hauteur, mep);
         meta.annotation = await AMGT4CEM_Annotate.Store.setAnnotations(meta.id, traits, png);
@@ -252,7 +265,8 @@ SIG.Form = {
       comment.disabled = retiree;
       comment.addEventListener('input', () => { meta.commentaire = comment.value; });
       const carte = h('div', { class: `sig4cem-photo-card${estCouverture ? ' sig4cem-photo-card--couverture' : ''}${retiree ? ' sig4cem-photo-card--retiree' : ''}` },
-        h('div', { class: 'sig4cem-photo-card__haut' }, thumb, comment),
+        h('div', { class: 'sig4cem-photo-card__haut' }, thumb,
+          h('div', { class: 'sig4cem-photo-card__texte' }, h('span', { class: 'sig4cem-photo-card__num', text: `Photo ${String(i + 1).padStart(2, '0')}` }), comment)),
         h('div', { class: 'sig4cem-outils' }, edit, rot, crop));
       if (retiree) carte.append(h('p', { class: 'sig4cem-photo-card__retrait', text: "Photo retirée à l'enregistrement. Flèche : annuler." }));
       list.append(carte);
@@ -313,6 +327,7 @@ SIG.Form = {
     if (!reuse) {
       this.editing = entry || null;
       this.retirees = new Set(); // photos grisées : retirées pour de bon à l'enregistrement
+      this.modifie = false;
       this.entryId = entry ? entry.id : entryId;
       this.photos = entry ? (entry.pieces || []).map((m) => ({ ...m })) : [];
       this.couverture = entry && entry.couverture ? entry.couverture : null;
@@ -343,6 +358,7 @@ SIG.Form = {
     f.pos.onclick = () => onChangePosition();
     f.clearPos.onclick = () => { this.position = null; this._showPosition(); };
     f.btnCancel.onclick = async () => {
+      if (this.editing && this.modifie && !confirm('Abandonner les modifications de cette entrée ?')) return;
       if (this.editing) {
         // Entrée déjà enregistrée : annuler ne supprime rien de ce qui existait ; seules les photos ajoutées pendant cette modification partent.
         const kept = new Set((this.editing.pieces || []).map((m) => m.id));

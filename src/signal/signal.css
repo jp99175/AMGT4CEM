@@ -1,7 +1,7 @@
 /* Interface « signal » (SIG4CEM) : pensée pour le téléphone (colonne unique, cibles tactiles larges). */
 html[data-app="signal"] body {
-  background: #f4f6f8;
-  color: #1f2933;
+  background: #f2f4f6; /* mêmes fond et texte que la fiche de consultation (uniformisation du 01.12.2026) */
+  color: #2b3238;
 }
 
 #sig4cem-root {
@@ -44,9 +44,8 @@ html[data-app="signal"] body {
   font-size: 16px;
   text-align: left;
   background: #fff;
-  border: 1px solid #cbd2d9;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  border: 1px solid #dde3e8;
+  border-radius: 8px;
   cursor: pointer;
 }
 
@@ -100,16 +99,19 @@ html[data-app="signal"] body {
 /* ---- Écrans, boutons, messages ---- */
 .sig4cem-hidden { display: none !important; }
 
+/* Boutons comme la barre de la fiche de consultation : secondaire blanc bordé gris, principal bleu pétrole. */
 .sig4cem-btn {
-  padding: 12px 16px;
+  min-height: 44px;
+  padding: 10px 16px;
   font-size: 16px;
+  color: #2b3238;
   background: #fff;
-  border: 1px solid #cbd2d9;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  border: 1px solid #b9c6cf;
+  border-radius: 8px;
   cursor: pointer;
 }
-.sig4cem-btn--primary { background: #2c3e50; color: #fff; border-color: #2c3e50; }
+.sig4cem-btn--primary { background: #0b5c75; color: #fff; border-color: #0b5c75; }
+.sig4cem-btn--small { min-height: 0; }
 .sig4cem-btn--small { padding: 6px 10px; font-size: 14px; }
 .sig4cem-btn:disabled { opacity: 0.5; cursor: default; }
 
@@ -284,29 +286,36 @@ html[data-app="signal"] body {
 .sig4cem-cadre > .sig4cem-row:last-child, .sig4cem-cadre > textarea:last-child { margin-bottom: 0; }
 .sig4cem-cadre > textarea { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; font-size: 16px; border: 1px solid #cbd2d9; border-radius: 6px; }
 
-/* Carte photo : photo entière (110 px) + commentaire, barre de trois boutons égaux dessous. */
-.sig4cem-photo-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid #dde3e8; border-radius: 10px; background: #fff; }
-.sig4cem-photo-card--couverture { border: 2px solid #4fb3c8; background: #f4fbfd; padding: 7px; }
+/* Photos comme dans la fiche de consultation : une ligne par photo (pas de boîte), séparées par un fin trait ; photo entière
+   (110 px) à gauche, « Photo 01 » et commentaire à droite ; trois boutons blancs bordés, de même taille, dessous. */
+.sig4cem-photo-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid #dde3e8; }
+.sig4cem-photo-card:first-child { border-top: none; padding-top: 4px; }
 .sig4cem-photo-card__haut { display: flex; gap: 10px; align-items: stretch; }
-.sig4cem-photo-card__haut .sig4cem-photo__comment { flex: 1; min-width: 0; min-height: 4.8em; resize: none; }
+.sig4cem-photo-card__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sig4cem-photo-card__num { font-size: 14px; font-weight: 600; color: #0b5c75; }
+.sig4cem-photo-card__texte .sig4cem-photo__comment { flex: 1; min-height: 4.8em; resize: none; }
 .sig4cem-photo { cursor: pointer; }
 .sig4cem-photo-card--couverture .sig4cem-photo { cursor: default; }
 .sig4cem-photo__rm { display: flex; align-items: center; justify-content: center; padding: 0; font-size: 14px; background: #fff; color: #0b5c75; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15); }
 .sig4cem-photo__rm svg { width: 18px; height: 18px; }
 .sig4cem-photo__badge { top: 4px; left: 4px; width: 30px; height: 28px; border-radius: 6px; border: none; padding: 0; background-size: 20px 20px; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7); }
-.sig4cem-outils { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #eef2f4; border-radius: 8px; overflow: hidden; }
-.sig4cem-outil { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 2px; font: inherit; font-size: 14px; color: #0b5c75; background: none; border: none; border-left: 1px solid #cbd2d9; cursor: pointer; }
-.sig4cem-outil:first-child { border-left: none; }
-.sig4cem-outil:hover:not(:disabled) { background: #e3eef2; }
+.sig4cem-outils { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sig4cem-outil { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 2px; font: inherit; font-size: 14px; color: #0b5c75; background: #fff; border: 1px solid #b9c6cf; border-radius: 8px; cursor: pointer; }
+.sig4cem-outil:hover:not(:disabled) { background: #e3f0f4; }
 .sig4cem-outil .annotate-ic { background: currentColor; }
 .sig4cem-outil:disabled { cursor: default; }
 /* Photo retirée (grisée) : définitive à l'enregistrement ; la flèche remplace la croix pour annuler. */
-.sig4cem-photo-card--retiree { background: #eceff1; border-color: #d5dbe0; }
-.sig4cem-photo-card--retiree .sig4cem-photo img, .sig4cem-photo-card--retiree .sig4cem-photo__comment, .sig4cem-photo-card--retiree .sig4cem-outils { filter: grayscale(1); opacity: 0.45; }
+.sig4cem-photo-card--retiree { margin: 0 -8px; padding-left: 8px; padding-right: 8px; background: #eceff1; border-radius: 8px; }
+.sig4cem-photo-card--retiree .sig4cem-photo img, .sig4cem-photo-card--retiree .sig4cem-photo-card__texte, .sig4cem-photo-card--retiree .sig4cem-outils { filter: grayscale(1); opacity: 0.45; }
 .sig4cem-photo-card--retiree .sig4cem-photo { cursor: default; }
-.sig4cem-photo-card__retrait { margin: 0; font-size: 12px; color: #56626c; }
-.sig4cem-photo-aide { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 8px 10px; font-size: 13px; line-height: 1.4; color: #52606d; background: #f3f6f8; border-radius: 8px; }
-.sig4cem-photo-aide__ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid #0b5c75; border-radius: 50%; color: #0b5c75; font-size: 12px; font-weight: 600; font-family: Georgia, serif; }
+.sig4cem-photo-card__retrait { margin: 0; font-size: 13px; color: #56626c; }
+.sig4cem-photo-aide { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: #56626c; }
+.sig4cem-photo-aide__ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid #56626c; border-radius: 50%; font-size: 12px; font-weight: 600; font-family: Georgia, serif; }
+
+/* Bandeau du formulaire, comme celui de la fiche de consultation : flèche de retour (= « Annuler les modifications ») et titre. */
+.sig4cem-form__bandeau { display: flex; align-items: center; gap: 6px; margin: -16px -16px 12px; padding: 4px 12px 4px 4px; background: #0b5c75; color: #fff; }
+.sig4cem-form__retour { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; background: none; border: none; color: #fff; cursor: pointer; }
+.sig4cem-form__bandeau h2 { margin: 0 !important; font-size: 17px !important; font-weight: 600; color: #fff; }
 
 /* Enregistrement : icônes en trait blanches ; « Annuler les modifications » sur toute la largeur, tout à la fin. */
 .sig4cem-btn--enr { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
