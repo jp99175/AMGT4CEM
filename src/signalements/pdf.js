@@ -82,21 +82,39 @@ NS.Pdf = {
     field('Rédacteur', s.redacteur);
     field('Contributeurs', (s.contributeurs || []).join(', '));
 
+    // Photos (décision du 01.12.2026) : photo ENTIÈRE, jamais rognée, même largeur pour toutes (100 mm) à gauche,
+    // légende et commentaire à droite, alignés sur le haut de la photo. Une photo et son commentaire ne sont jamais
+    // coupés entre deux pages. Seule exception : une photo plus haute qu'une page est réduite pour tenir sur la page.
+    const PW = 100, GAP = 5, CX = M + PW + GAP, CW = TW - PW - GAP, PAGE_H = 297 - 2 * M;
+    const lignes = (text, size, bold) => {
+      doc.setFont('helvetica', bold ? 'bold' : 'normal');
+      doc.setFontSize(size);
+      return doc.splitTextToSize(txt(text), CW);
+    };
     const pieces = s.pieces || [];
     for (const [i, meta] of pieces.entries()) {
       const record = await AMGT4CEM_Annotate.Store.get(meta.id);
       if (!record) continue;
       const img = await composite(record);
-      const w = Math.min(TW, 120);
-      const h = w * img.h / img.w;
-      const maxH = 297 - 2 * M - 12;
-      const k = h > maxH ? maxH / h : 1;
-      need(h * k + 14);
-      write(`Photo ${i + 1}${record.annot ? ' (avec annotations)' : ''}`, { size: 9, bold: true, color: 90, gap: 1 });
-      doc.addImage(img.data, 'JPEG', M, y, w * k, h * k);
-      y += h * k + 2;
-      if (meta.commentaire) write(meta.commentaire, { size: 9, gap: 3 });
-      else y += 3;
+      let w = PW;
+      let h = w * img.h / img.w;
+      if (h > PAGE_H) { w *= PAGE_H / h; h = PAGE_H; }
+      const legende = lignes(`Photo ${String(i + 1).padStart(2, '0')}${record.annot ? ' (avec annotations)' : ''}`, 9, true);
+      const comm = meta.commentaire ? lignes(meta.commentaire, 9, false) : [];
+      const hTexte = (legende.length + comm.length) * 9 * 0.47 + 2;
+      if (y + Math.max(h, hTexte) > 297 - M) { doc.addPage(); y = M; }
+      doc.addImage(img.data, 'JPEG', M, y, w, h);
+      let ty = y;
+      const ecrire = (ls, bold, color) => {
+        doc.setFont('helvetica', bold ? 'bold' : 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(color);
+        for (const l of ls) { ty += 9 * 0.35; doc.text(l, CX, ty); ty += 9 * 0.12; }
+      };
+      ecrire(legende, true, 90);
+      ty += 1;
+      ecrire(comm, false, 0);
+      y += Math.max(h, ty - y) + 6;
     }
     return doc.output('blob');
   },
