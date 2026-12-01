@@ -142,6 +142,12 @@ const AMGT4CEM_SignalementsLayer = {
     this._voirFait = true;
     this._map.setView(marker.getLatLng(), 12);
     marker.openPopup();
+    // Retour de « Annuler les modifications » (?voir=…&fiche=1) : la fiche de consultation est rouverte par-dessus.
+    if (AMGT4CEM_Router.params.get('fiche') === '1') {
+      const s = (this._data || []).find((d) => d.reference === ref);
+      if (s) this._ouvrirFiche(s);
+      try { const u = new URL(location.href); u.searchParams.delete('fiche'); history.replaceState(history.state, '', u); } catch (err) { /* adresse inchangée */ }
+    }
   },
 
   /** Dessine les entrées positionnées dont le type n'est pas masqué. */

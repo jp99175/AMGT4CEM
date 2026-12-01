@@ -63,7 +63,14 @@ SIG.All = {
     return rows ? rows.length : null;
   },
 
+  /** Rouvre la fiche de consultation d'une entrée de la liste (retour après « Annuler les modifications »). */
+  ouvrirFiche(reference) {
+    const f = this._fiches && this._fiches.get(reference);
+    if (f) f();
+  },
+
   async open(ctx) {
+    this._fiches = new Map();
     if (!this.el) {
       this.el = h('section', { class: 'sig4cem-screen sig4cem-screen--list sig4cem-hidden' });
       document.getElementById('sig4cem-root').append(this.el);
@@ -113,13 +120,15 @@ SIG.All = {
     const body = h('div', { class: 'sig4cem-row__body' }, h('strong', { class: 'sig4cem-row__title', text: e.reference ? `${e.reference} : ${title}` : title }), rest);
     const ouvrir = h('button', { type: 'button', class: 'sig4cem-listrow__fiche', 'aria-label': `Ouvrir la fiche ${e.reference}` }, vign, body);
     ouvrir.insertAdjacentHTML('beforeend', `<span class="sig4cem-listrow__chevron" aria-hidden="true">${AMGT4CEM_Icones.svg('chevronDroite', { taille: 22, trait: 1.4 })}</span>`);
-    ouvrir.addEventListener('click', () => AMGT4CEM_FicheConsultation.ouvrir({
+    const ouvrirFiche = () => AMGT4CEM_FicheConsultation.ouvrir({
       reference: e.reference,
       resume: e,
       modifier: { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => ctx.revise(e.reference)) },
       onStatut: () => this.open(ctx),
       onSupprime: () => this.open(ctx),
-    }));
+    });
+    ouvrir.addEventListener('click', ouvrirFiche);
+    if (e.reference) this._fiches.set(e.reference, ouvrirFiche);
     return h('li', { class: 'sig4cem-listrow' }, ouvrir);
   },
 };

@@ -122,23 +122,34 @@ window.AMGT4CEM_PageRacine = async () => {
 
 async function backToMenu() {
   origin = null;
+  ficheDOrigine = null;
   showScreen('menu');
   await renderMenu();
 }
 
-/** Retour à l'écran d'où l'on vient (après modification d'une entrée) : liste, « Toutes les entrées », carte, sinon menu. `message` : bandeau de la liste « Mes entrées », ou message bref (2 s) pour la carte et « Toutes les entrées ». */
-async function backToOrigin(message) {
-  if (origin === 'carte') { origin = null; AMGT4CEM_Toast.afterReload(message); location.href = AMGT4CEM_Router.url('carto'); return; }
-  if (origin === 'all') { await openAll(); AMGT4CEM_Toast.show(message); return; }
-  if (origin) { const o = origin; await openList(o, message); return; }
+/** Retour à l'écran d'où l'on vient (après modification d'une entrée) : liste, « Toutes les entrées », carte, sinon menu. `message` : bandeau de la liste « Mes entrées », ou message bref (2 s) pour la carte et « Toutes les entrées ».
+ *  `fiche` (référence) : rouvrir aussi la fiche de consultation de cette entrée par-dessus (« Annuler les modifications » d'une révision). */
+async function backToOrigin(message, fiche) {
+  if (origin === 'carte') {
+    origin = null;
+    AMGT4CEM_Toast.afterReload(message);
+    location.href = AMGT4CEM_Router.url('carto', fiche ? { voir: fiche, fiche: '1' } : undefined);
+    return;
+  }
+  if (origin === 'all') { await openAll(); if (fiche) SIG.All.ouvrirFiche(fiche); AMGT4CEM_Toast.show(message); return; }
+  if (origin) { const o = origin; await openList(o, message); if (fiche) SIG.List.ouvrirFiche(fiche); return; }
   await backToMenu();
 }
+
+/** Référence de l'entrée dont on modifie la fiche (bouton « Modifier » de la fiche de consultation) : « Annuler les modifications » y ramène. */
+let ficheDOrigine = null;
 
 // ------------------------------------------------------------------ révision d'une entrée déjà envoyée
 /** Rouvre une entrée du serveur (par sa référence) dans le formulaire : nouvelle version à enregistrer puis à envoyer. */
 async function startRevision(reference, depuis) {
   // `depuis` : 'carte' quand on arrive par la bulle de la carte ; sinon on garde l'origine en cours (liste ou « Toutes les entrées »).
   if (depuis) origin = depuis;
+  ficheDOrigine = reference; // la modification part toujours de la fiche de consultation (bouton « Modifier »)
   const s = AMGT4CEM_Auth.session() || await AMGT4CEM_Auth.ensure({ message: 'Connectez-vous pour modifier une entrée.' });
   if (!s) return;
   // Une révision déjà en cours sur cet appareil (brouillon ou envoi en attente) : on la reprend telle quelle.
@@ -186,7 +197,7 @@ async function openList(kind, message) {
   if (!(await requireSession('Connectez-vous pour consulter vos entrées.'))) return;
   origin = kind;
   showScreen('list');
-  await SIG.List.open({ kind, notice: message || '', back: backToMenu, edit: startEdit, send: sendEntry, revise: startRevision });
+  await SIG.List.open({ kind, notice: message || '', back: backToMenu, edit: (e) => { ficheDOrigine = null; startEdit(e); }, send: sendEntry, revise: startRevision });
 }
 
 /** Rouvre un brouillon ou un envoi en attente dans le formulaire. */
@@ -223,9 +234,12 @@ function openForm(entryId, position, reuse, entry) {
       // Révision ouverte puis abandonnée sans rien enregistrer : la copie de travail n'a plus lieu d'être (la version du serveur reste).
       const e = await SIG.Entries.get(entryId);
       if (e && e.importe) await SIG.Entries.remove(entryId);
-      await backToOrigin();
+      // Modification lancée depuis une fiche : retour à cette fiche (décision du 01.12.2026).
+      const ref = ficheDOrigine;
+      ficheDOrigine = null;
+      await backToOrigin(undefined, ref);
     },
-    onSave: (data, { send }) => saveEntry(data, send),
+    onSave: (data, { send }) => { ficheDOrigine = null; return saveEntry(data, send); },
   });
 }
 

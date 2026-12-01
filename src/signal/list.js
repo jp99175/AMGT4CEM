@@ -139,7 +139,14 @@ SIG.List = {
     return rows.sort((a, b) => stamp(b).localeCompare(stamp(a)));
   },
 
+  /** Rouvre la fiche de consultation d'une entrée de la liste affichée (retour après « Annuler les modifications »). */
+  ouvrirFiche(reference) {
+    const f = this._fiches && this._fiches.get(reference);
+    if (f) f();
+  },
+
   async render() {
+    this._fiches = new Map();
     const rows = await this._entries();
     const ids = new Set(rows.map((r) => r.id));
     for (const id of Array.from(this.selected)) if (!ids.has(id)) this.selected.delete(id);
@@ -255,7 +262,7 @@ SIG.List = {
       // Sans réseau, la fiche montre ce que cet appareil a gardé de l'entrée (résumé et photos).
       const ouvrir = h('button', { type: 'button', class: 'sig4cem-listrow__fiche', 'aria-label': `Ouvrir la fiche ${entry.reference || title}` }, vign, body);
       ouvrir.insertAdjacentHTML('beforeend', `<span class="sig4cem-listrow__chevron" aria-hidden="true">${AMGT4CEM_Icones.svg('chevronDroite', { taille: 22, trait: 1.4 })}</span>`);
-      ouvrir.addEventListener('click', () => {
+      const ouvrirFiche = () => {
         if (!entry.reference) return;
         AMGT4CEM_FicheConsultation.ouvrir({
           reference: entry.reference,
@@ -265,7 +272,9 @@ SIG.List = {
           onStatut: async () => { statutsCache = null; await this.render(); },
           onSupprime: async () => { await SIG.Entries.remove(entry.id); await this.render(); },
         });
-      });
+      };
+      ouvrir.addEventListener('click', ouvrirFiche);
+      if (entry.reference) this._fiches.set(entry.reference, ouvrirFiche);
       li.append(ouvrir);
     }
     return li;
