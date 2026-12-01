@@ -27,6 +27,10 @@ window.AMGT4CEM_Icones = (function () {
     polygone: '<path d="M12 3.5l7.5 4.3v8.4L12 20.5l-7.5-4.3V7.8z"/>',
     oeil: '<path d="M2.5 12Q12 1.4 21.5 12Q12 22.6 2.5 12Z"/><ellipse cx="12" cy="12" rx="2.9" ry="3.4"/>', // visible
     oeilBarre: '<path d="M2.5 8Q12 18.6 21.5 8"/><path d="M5 10.5L3.6 13.3M12 13.3V16M19 10.5L20.4 13.3"/>', // masqué : œil fermé et ses cils
+    // Formulaire de saisie (01.12.2026) : cadre « Identification » et boutons d'enregistrement.
+    etiquette: '<path d="M3.5 4.5v6.3a1.5 1.5 0 0 0 .44 1.06l8.2 8.2a1.5 1.5 0 0 0 2.12 0l6.3-6.3a1.5 1.5 0 0 0 0-2.12l-8.2-8.2A1.5 1.5 0 0 0 11.3 3H5a1.5 1.5 0 0 0-1.5 1.5z"/><circle cx="8" cy="8" r="1.6"/>',
+    enregistrerLocal: '<rect x="5" y="1.5" width="14" height="21" rx="2"/><path d="M10.5 19.5h3"/><path d="M12 5v9.5M8.5 11l3.5 3.5 3.5-3.5"/>', // tablette, flèche qui descend dedans
+    envoyer: '<path d="M7.5 18.5H6.5a4.6 4.6 0 0 1-.55-9.17A6.5 6.5 0 0 1 18.4 8.1a4.3 4.3 0 0 1 .6 8.55l-1 .02"/><path d="M12.5 21.5v-9M9 16l3.5-3.5L16 16"/>', // nuage, flèche qui monte
     remplir: '<path d="M5 5h14v14H5z"/><path d="M5 10l5-5M5 15l10-10M5 19l14-14M10 19l9-9M15 19l4-4"/>',
     unir: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/><path d="M19 3v5M16.5 5.5h5"/>',
     soustraire: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5" stroke-dasharray="2 2"/><path d="M16.5 5.5h5"/>',

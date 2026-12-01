@@ -24,7 +24,15 @@ SIG.Form = {
   position: null,
   photos: [],
   editing: null, // entrée rouverte depuis une liste (null : nouvelle entrée)
-  removed: [], // photos retirées pendant la modification d'une entrée : supprimées seulement à l'enregistrement
+  retirees: new Set(), // photos grisées (retirées) : supprimées seulement à l'enregistrement, local ou envoi
+
+  /** Cadre titré (icône du registre + titre), comme les rubriques de la fiche de consultation. */
+  _cadre(icone, titre, ...contenu) {
+    const t = h('h3', { class: 'sig4cem-cadre__titre' });
+    t.innerHTML = `<span class="sig4cem-cadre__ic" aria-hidden="true">${window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg(icone) : ''}</span>`;
+    t.append(typeof titre === 'string' ? h('span', { text: titre }) : titre);
+    return h('section', { class: 'sig4cem-cadre' }, t, ...contenu);
+  },
 
   _row(label, control, id) {
     return h('div', { class: 'sig4cem-row' }, h('label', { for: id, text: label }), control);
@@ -54,26 +62,39 @@ SIG.Form = {
     f.btnFiles = h('button', { type: 'button', class: 'sig4cem-link', text: 'Joindre des fichiers' });
     f.photoList = h('div', { class: 'sig4cem-photos' });
     f.pin = h('span', { class: 'sig4cem-ic sig4cem-ic--punaise', 'aria-hidden': 'true' });
+    // Fiche en cadres, dans l'ordre de la fiche de consultation (décision du 01.12.2026) :
+    // Identification, Photos, Description, Localisation, Origine de la demande ; enregistrement et « Annuler » à la fin.
+    f.photoAide = h('p', { class: 'sig4cem-photo-aide sig4cem-hidden' });
+    f.photoAide.innerHTML = '<span class="sig4cem-photo-aide__ic" aria-hidden="true">i</span><span>Touchez une photo pour en faire la couverture. Touchez la médaille pour cadrer sa vignette (carte et listes).</span>';
+    f.photoTitre = h('span', { text: 'Photos' });
     f.fields = h('div', { class: 'sig4cem-hidden' },
-      h('div', { class: 'sig4cem-row sig4cem-row--titre' }, f.titre),
-      this._row('Type', f.type, 'sig4cem-f-type'),
-      f.domaineRow,
-      this._row("Date d'observation", f.date, 'sig4cem-f-date'),
-      this._row('Localisation', h('div', { class: 'sig4cem-posfield' }, f.pin, f.pos, f.clearPos), 'sig4cem-f-pos'),
-      this._row('Précision du lieu (station, niveau, local, PK…)', f.lieu, 'sig4cem-f-lieu'),
-      this._row('Demandeur', f.demandeur, 'sig4cem-f-demandeur'),
-      this._row('Référence chez le demandeur', f.refDemandeur, 'sig4cem-f-refdem'),
-      this._row('Description', f.description, 'sig4cem-f-description'),
-      h('div', { class: 'sig4cem-row' }, h('label', { text: 'Photos' }),
-        h('div', { class: 'sig4cem-photo-buttons' }, f.btnCamera, f.btnFiles), f.camera, f.files, f.photoList));
-    f.btnCancel = h('button', { type: 'button', class: 'sig4cem-btn', text: 'Annuler' });
-    f.btnLocal = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--primary', text: 'Enregistrer en local' });
-    f.btnSend = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--primary', text: 'Enregistrer et envoyer' });
+      this._cadre('etiquette', 'Identification',
+        h('div', { class: 'sig4cem-row sig4cem-row--titre' }, f.titre),
+        this._row('Type', f.type, 'sig4cem-f-type'),
+        f.domaineRow,
+        this._row("Date d'observation", f.date, 'sig4cem-f-date')),
+      this._cadre('photo', f.photoTitre,
+        h('div', { class: 'sig4cem-photo-buttons' }, f.btnCamera, f.btnFiles), f.camera, f.files, f.photoList, f.photoAide),
+      this._cadre('texte', 'Description', f.description),
+      this._cadre('repere', 'Localisation',
+        this._row('Position sur la carte', h('div', { class: 'sig4cem-posfield' }, f.pin, f.pos, f.clearPos), 'sig4cem-f-pos'),
+        this._row('Précision du lieu (station, niveau, local, PK…)', f.lieu, 'sig4cem-f-lieu')),
+      this._cadre('personnes', 'Origine de la demande',
+        this._row('Demandeur', f.demandeur, 'sig4cem-f-demandeur'),
+        this._row('Référence chez le demandeur', f.refDemandeur, 'sig4cem-f-refdem')));
+    f.description.setAttribute('aria-label', 'Description');
+    const ico = (nom) => (window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg(nom) : '');
+    f.btnCancel = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--annuler', text: 'Annuler les modifications' });
+    f.btnLocal = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--primary sig4cem-btn--enr' });
+    f.btnLocal.innerHTML = `${ico('enregistrerLocal')}<span>Enregistrer en local</span>`;
+    f.btnSend = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--primary sig4cem-btn--enr' });
+    f.btnSend.innerHTML = `${ico('envoyer')}<span>Enregistrer et envoyer</span>`;
     f.title = h('h2', { text: 'Nouvelle entrée' });
     this.el = h('section', { class: 'sig4cem-screen sig4cem-screen--form sig4cem-hidden' },
       f.title,
       f.fields,
-      h('div', { class: 'sig4cem-actions' }, f.btnLocal, f.btnSend, f.btnCancel));
+      h('div', { class: 'sig4cem-actions' }, f.btnLocal, f.btnSend),
+      f.btnCancel);
     document.getElementById('sig4cem-root').append(this.el);
 
     f.type.addEventListener('change', () => this._onType());
@@ -123,44 +144,91 @@ SIG.Form = {
 
   /** Photo de couverture choisie, si ce n'est pas la première : la première photo est la couverture par défaut, sans badge. */
   _couvertureId() {
-    return this._couvertureChoisie() || (this.photos[0] && this.photos[0].id) || null;
+    const actives = this._actives();
+    return this._couvertureChoisie() || (actives[0] && actives[0].id) || null;
+  },
+
+  /** Photos non grisées (une photo grisée n'est retirée qu'à l'enregistrement). */
+  _actives() {
+    return this.photos.filter((m) => !this.retirees.has(m.id));
   },
 
   _couvertureChoisie() {
     const c = this.couverture;
-    return c && this.photos.length > 1 && this.photos[0].id !== c && this.photos.some((m) => m.id === c) ? c : null;
+    const actives = this._actives();
+    return c && actives.length > 1 && actives[0].id !== c && actives.some((m) => m.id === c) ? c : null;
   },
 
+  /**
+   * Cartes photo (maquette de Jph du 01.12.2026) : photo entière à gauche (110 px), commentaire à droite, barre de trois
+   * boutons égaux dessous (Annoter, Pivoter, Recadrer). Un toucher sur la photo en fait la couverture ; la médaille
+   * (icône seule) marque la couverture et ouvre le cadrage de sa vignette carrée. La croix grise la photo (retrait),
+   * une flèche annule ; le retrait devient définitif à l'enregistrement (local ou envoi). Tout est non destructif.
+   */
   async _renderPhotos() {
     const list = this.f.photoList;
-    for (const img of list.querySelectorAll('img')) URL.revokeObjectURL(img.src);
+    for (const img of list.querySelectorAll('img')) if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
     list.textContent = '';
+    const ICO = (nom) => (window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg(nom) : '');
+    const nbActives = this._actives().length;
+    this.f.photoTitre.textContent = this.photos.length ? `Photos (${nbActives})` : 'Photos';
+    this.f.photoAide.classList.toggle('sig4cem-hidden', nbActives < 1);
     for (const [i, meta] of this.photos.entries()) {
       const record = await AMGT4CEM_Annotate.Store.get(meta.id);
       if (!record) continue;
-      const rm = h('button', { type: 'button', class: 'sig4cem-photo__rm', title: 'Retirer cette photo', 'aria-label': 'Retirer cette photo', text: '✕' });
-      rm.addEventListener('click', async () => {
-        const avant = this._couvertureId();
-        this.photos.splice(i, 1);
-        if (this.couverture === meta.id) this.couverture = null; // la couverture retirée : retour à la première photo
-        if (this._couvertureId() !== avant) this.couvertureCadrage = null; // nouvelle couverture : vignette recentrée
-        if (this.editing) this.removed.push(meta.id); else await AMGT4CEM_Annotate.Store.remove(meta.id);
+      const retiree = this.retirees.has(meta.id);
+      const estCouverture = !retiree && this._couvertureId() === meta.id;
+      // Croix (retirer) ou flèche (annuler le retrait).
+      const rm = h('button', { type: 'button', class: `sig4cem-photo__rm${retiree ? ' sig4cem-photo__rm--retour' : ''}`,
+        title: retiree ? 'Annuler le retrait de cette photo' : 'Retirer cette photo', 'aria-label': retiree ? 'Annuler le retrait de cette photo' : 'Retirer cette photo' });
+      rm.innerHTML = retiree ? ICO('annuler') : '✕';
+      rm.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (retiree) this.retirees.delete(meta.id); else this.retirees.add(meta.id);
         await this._renderPhotos();
       });
-      // La photo d'origine ; les annotations sont un calque transparent superposé, jamais fondu dans la photo.
-      const vueBlob = record.mep && AMGT4CEM_Annotate.vue ? await AMGT4CEM_Annotate.vue(record.blob, record.mep, 400) : record.blob; // photo vue à travers sa mise en page
-      const thumb = h('span', { class: 'sig4cem-photo' }, h('img', { src: URL.createObjectURL(vueBlob), alt: `Photo ${i + 1}` }));
+      // La photo vue à travers sa mise en page ; les annotations sont un calque transparent superposé, jamais fondu dans la photo.
+      const vueBlob = record.mep && AMGT4CEM_Annotate.vue ? await AMGT4CEM_Annotate.vue(record.blob, record.mep, 400) : record.blob;
+      const thumb = h('span', { class: 'sig4cem-photo',
+        title: retiree ? 'Photo retirée à l\'enregistrement' : estCouverture ? 'Photo de couverture' : 'Toucher pour en faire la photo de couverture' },
+      h('img', { src: URL.createObjectURL(vueBlob), alt: `Photo ${i + 1}` }));
+      if (!retiree) { thumb.setAttribute('role', 'button'); thumb.tabIndex = 0; }
       if (record.annot) thumb.append(h('img', { class: 'sig4cem-photo__overlay', src: URL.createObjectURL(record.annot), alt: '' }));
       thumb.append(rm);
-      const estCouverture = this._couvertureId() === meta.id;
-      if (i > 0 && estCouverture) thumb.append(h('span', { class: 'sig4cem-photo__badge', title: 'Photo de couverture', 'aria-label': 'Photo de couverture' }));
-      const edit = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--small', });
-      edit.innerHTML = `${'<span class="annotate-ic annotate-ic--crayon" aria-hidden="true"></span>'} ${record.annot ? 'Modifier les annotations' : 'Annoter'}`;
+      if (!retiree) {
+        const choisir = async () => {
+          if (estCouverture) return;
+          this.couverture = this._actives()[0] && this._actives()[0].id === meta.id ? null : meta.id;
+          await this._renderPhotos();
+        };
+        thumb.addEventListener('click', choisir);
+        thumb.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choisir(); } });
+      }
+      if (estCouverture) {
+        // Médaille : couverture active ; un toucher ouvre le cadrage de la vignette carrée (indépendant du cadrage de la photo).
+        const badge = h('button', { type: 'button', class: 'sig4cem-photo__badge', title: 'Photo de couverture : cadrer sa vignette (carte et listes)', 'aria-label': 'Cadrer la vignette de la photo de couverture' });
+        badge.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (!window.AMGT4CEM_PhotosVue) return;
+          const v = await AMGT4CEM_PhotosVue.cadrer(record.blob, record.mep || null, this._cadrage());
+          if (v == null) return;
+          this.couvertureCadrage = v;
+          this.cadrageDe = meta.id;
+        });
+        thumb.append(badge);
+      }
+      const outil = (cls, libelle, titre, icone) => {
+        const b = h('button', { type: 'button', class: `sig4cem-outil ${cls}`, title: titre, 'aria-label': titre });
+        b.innerHTML = `${icone}<span>${libelle}</span>`;
+        b.disabled = retiree;
+        return b;
+      };
+      const edit = outil('sig4cem-outil--annoter', 'Annoter', record.annot ? 'Modifier les annotations' : 'Annoter la photo', '<span class="annotate-ic annotate-ic--crayon" aria-hidden="true"></span>');
       edit.addEventListener('click', () => {
         if ((record.annotV || 0) > 1 && !window.confirm('Ces annotations ont été enregistrées avec une version plus récente de l\'application : les modifier ici risque d\'en perdre une partie. Continuer ?')) return;
         ouvrirEditeur();
       });
-      // Pivoter / recadrer : icônes seules, à côté de « Annoter ». La photo d'origine n'est pas touchée ; le calque d'annotations est recalculé dans le nouveau cadre.
+      // Pivoter / recadrer : la photo d'origine n'est pas touchée ; le calque d'annotations est recalculé dans le nouveau cadre.
       const appliquerMep = async (mep) => {
         await AMGT4CEM_Annotate.Store.setMep(meta.id, mep);
         if (record.traits && record.traits.length) {
@@ -169,45 +237,31 @@ SIG.Form = {
         }
         await this._renderPhotos();
       };
-      const ouvrirEditeur = (outil) => AMGT4CEM_Annotate.open(record.blob, record.traits || [], async (traits, mep) => {
+      const ouvrirEditeur = (o) => AMGT4CEM_Annotate.open(record.blob, record.traits || [], async (traits, mep) => {
         await AMGT4CEM_Annotate.Store.setMep(meta.id, mep);
         const png = await AMGT4CEM_Annotate.overlayPng(traits, meta.largeur, meta.hauteur, mep);
         meta.annotation = await AMGT4CEM_Annotate.Store.setAnnotations(meta.id, traits, png);
         await this._renderPhotos();
-      }, record.mep || null, outil ? { outil } : null);
-      const rot = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--small sig4cem-btn--ico', title: 'Pivoter de 90° dans le sens horaire', 'aria-label': 'Pivoter de 90° dans le sens horaire' });
-      rot.innerHTML = '<span class="annotate-ic annotate-ic--rot-horaire" aria-hidden="true"></span>';
+      }, record.mep || null, o ? { outil: o } : null);
+      const rot = outil('sig4cem-outil--pivoter', 'Pivoter', 'Pivoter de 90° dans le sens horaire', '<span class="annotate-ic annotate-ic--rot-horaire" aria-hidden="true"></span>');
       rot.addEventListener('click', () => appliquerMep(AMGT4CEM_Annotate.pivoterMep(record.mep || null, 1, meta.largeur, meta.hauteur)));
-      const crop = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--small sig4cem-btn--ico', title: 'Recadrer', 'aria-label': 'Recadrer' });
-      crop.innerHTML = '<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="#0b5c75" stroke-width="0.835" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.5v14.5h14.5"/><path d="M2.5 7H17v14.5"/></svg>';
+      const crop = outil('sig4cem-outil--recadrer', 'Recadrer', 'Recadrer la photo', '<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="0.835" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2.5v14.5h14.5"/><path d="M2.5 7H17v14.5"/></svg>');
       crop.addEventListener('click', () => ouvrirEditeur('mep'));
-      const couv = h('button', { type: 'button', class: `sig4cem-btn sig4cem-btn--small sig4cem-btn--ico${estCouverture ? ' sig4cem-btn--on' : ''}`, title: estCouverture ? 'Photo de couverture de l\'entrée' : 'Définir comme photo de couverture', 'aria-label': 'Définir comme photo de couverture', 'aria-pressed': estCouverture ? 'true' : 'false' });
-      couv.innerHTML = '<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none" stroke="#0b5c75" stroke-width="0.835" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9.5" r="6.6"/><path d="M8.7 15.1v6.4l3.3-1.9 3.3 1.9v-6.4"/><path d="M10.3 8.2l2.2-1.4v5.6"/><path d="M10.4 12.4h4.1"/></svg>';
-      couv.addEventListener('click', async () => {
-        const avant = this._couvertureId();
-        this.couverture = i === 0 ? null : meta.id;
-        if (this._couvertureId() !== avant) this.couvertureCadrage = null; // nouvelle couverture : vignette recentrée
-        await this._renderPhotos();
-      });
-      // Photo de couverture : aperçu de la vignette carrée des listes et de la carte ; un toucher ouvre son cadrage.
-      let vignette = null;
-      if (estCouverture && window.AMGT4CEM_PhotosVue) {
-        const PV = window.AMGT4CEM_PhotosVue;
-        const apercu = h('img', { class: 'sig4cem-vignette__img', alt: '' });
-        vignette = h('button', { type: 'button', class: 'sig4cem-vignette', title: 'Cadrer la vignette carrée des listes et de la carte', 'aria-label': 'Cadrer la vignette' }, apercu, h('span', { text: 'Vignette' }));
-        PV.carree(record.blob, record.mep || null, this.couvertureCadrage, 80).then((u) => { apercu.src = u; }).catch(() => {});
-        vignette.addEventListener('click', async () => {
-          const v = await PV.cadrer(record.blob, record.mep || null, this.couvertureCadrage);
-          if (v == null) return;
-          this.couvertureCadrage = v;
-          await this._renderPhotos();
-        });
-      }
-      const comment = h('textarea', { class: 'sig4cem-photo__comment', rows: '2', maxlength: '500', placeholder: 'Commentaire sur cette photo (facultatif)' });
+      const comment = h('textarea', { class: 'sig4cem-photo__comment', rows: '3', maxlength: '500', placeholder: 'Commentaire sur cette photo (facultatif)', 'aria-label': `Commentaire de la photo ${i + 1}` });
       comment.value = meta.commentaire || '';
+      comment.disabled = retiree;
       comment.addEventListener('input', () => { meta.commentaire = comment.value; });
-      list.append(h('div', { class: 'sig4cem-photo-card' }, thumb, h('div', { class: 'sig4cem-photo-card__side' }, comment, h('div', { class: 'sig4cem-photo-buttons' }, edit, rot, crop, couv), vignette || '')));
+      const carte = h('div', { class: `sig4cem-photo-card${estCouverture ? ' sig4cem-photo-card--couverture' : ''}${retiree ? ' sig4cem-photo-card--retiree' : ''}` },
+        h('div', { class: 'sig4cem-photo-card__haut' }, thumb, comment),
+        h('div', { class: 'sig4cem-outils' }, edit, rot, crop));
+      if (retiree) carte.append(h('p', { class: 'sig4cem-photo-card__retrait', text: "Photo retirée à l'enregistrement. Flèche : annuler." }));
+      list.append(carte);
     }
+  },
+
+  /** Cadrage de la vignette, s'il a été choisi pour la photo qui est la couverture maintenant ; sinon centre (null). */
+  _cadrage() {
+    return typeof this.couvertureCadrage === 'number' && this.cadrageDe === this._couvertureId() ? this.couvertureCadrage : null;
   },
 
   _showPosition() {
@@ -242,9 +296,9 @@ SIG.Form = {
       demandeur: f.demandeur.value.trim(),
       referenceDemandeur: f.refDemandeur.value.trim(),
       description: f.description.value.trim(),
-      pieces: this.photos.map((m) => ({ ...m, commentaire: (m.commentaire || '').trim() })),
+      pieces: this._actives().map((m) => ({ ...m, commentaire: (m.commentaire || '').trim() })),
       couverture: this._couvertureChoisie(),
-      couvertureCadrage: typeof this.couvertureCadrage === 'number' ? this.couvertureCadrage : null,
+      couvertureCadrage: this._cadrage(),
       ...(this.editing ? { creeLe: this.editing.creeLe } : {}),
     };
   },
@@ -258,11 +312,12 @@ SIG.Form = {
     const f = this.f;
     if (!reuse) {
       this.editing = entry || null;
-      this.removed = [];
+      this.retirees = new Set(); // photos grisées : retirées pour de bon à l'enregistrement
       this.entryId = entry ? entry.id : entryId;
       this.photos = entry ? (entry.pieces || []).map((m) => ({ ...m })) : [];
       this.couverture = entry && entry.couverture ? entry.couverture : null;
       this.couvertureCadrage = entry && typeof entry.couvertureCadrage === 'number' ? entry.couvertureCadrage : null;
+      this.cadrageDe = this._couvertureId(); // le cadrage enregistré vaut pour la couverture enregistrée
       f.title.textContent = entry ? `Modifier l'entrée${entry.reference ? ` ${entry.reference}` : ''}` : 'Nouvelle entrée';
       f.fields.classList.remove('sig4cem-hidden');
       this._fillTypes();
@@ -306,8 +361,10 @@ SIG.Form = {
       try {
         const saved = await onSave(data, { send });
         if (saved === false) return; // enregistrement refusé : rien n'est supprimé
-        for (const id of this.removed) { try { await AMGT4CEM_Annotate.Store.remove(id); } catch (err) { console.warn('[SIG4CEM] Photo non supprimée :', err); } }
-        this.removed = [];
+        // Retrait définitif des photos grisées, une fois l'enregistrement (local ou envoi) accepté.
+        for (const id of this.retirees) { try { await AMGT4CEM_Annotate.Store.remove(id); } catch (err) { console.warn('[SIG4CEM] Photo non supprimée :', err); } }
+        this.photos = this._actives();
+        this.retirees = new Set();
       } finally { f.btnLocal.disabled = f.btnSend.disabled = false; }
     };
     f.btnLocal.onclick = save(false);
