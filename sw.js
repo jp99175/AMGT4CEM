@@ -12,12 +12,13 @@
  */
 'use strict';
 
-const VERSION = '20261201-0846'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261201-0929'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
 // @DEBUT-FICHIERS
 const FICHIERS = [
+  './assets/logo-amgt4cem-rapport.png',
   './assets/logo-bruxelles.png',
   './assets/logo-vlaanderen.png',
   './config.js',
