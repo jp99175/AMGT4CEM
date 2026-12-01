@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261201-0929'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261201-1305'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -156,6 +156,7 @@ const FICHIERS = [
   './src/peLabelEditor/README.md',
   './src/peLabelEditor/pe-label-editor.css',
   './src/peLabelEditor/pe-label-editor.js',
+  './src/photosVue.js',
   './src/pickerDefaultBar.js',
   './src/plansPrefs.js',
   './src/plugins.js',

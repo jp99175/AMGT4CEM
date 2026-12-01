@@ -57,6 +57,7 @@ NS.Importer = {
       description: dep.description || '',
       pieces,
       couverture: iCouv > 0 && pieces[iCouv] ? pieces[iCouv].id : null,
+      couvertureCadrage: typeof dep.couvertureCadrage === 'number' ? dep.couvertureCadrage : null,
       creeLe: dep.creeLe,
       version: dep.version || 1,
       modifieLe: dep.modifieLe,

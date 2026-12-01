@@ -251,19 +251,14 @@ const AMGT4CEM_SignalementsLayer = {
   async _chargerVignette(s, el) {
     const zone = el && el.querySelector('.amgt-sig-popup__vign');
     if (!zone || zone.firstChild) return;
-    this._vignettes = this._vignettes || new Map();
-    const cle = `${s.reference}@${s.version || 1}`;
     try {
-      if (!this._vignettes.has(cle)) {
-        this._vignettes.set(cle, AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(s.reference)}/couverture?v=${s.version || 1}`, { blob: true }).then((b) => URL.createObjectURL(b)));
-      }
-      const url = await this._vignettes.get(cle);
+      // Vignette carrée avec la mise en page et le cadrage choisis (src/photosVue.js, gardée pour la session).
+      const url = await AMGT4CEM_PhotosVue.couvertureServeur(s.reference, s.version, 128);
       const img = document.createElement('img');
       img.alt = 'Photo de couverture';
       img.src = url;
       zone.append(img);
     } catch (err) {
-      this._vignettes.delete(cle);
       zone.remove();
     }
   },

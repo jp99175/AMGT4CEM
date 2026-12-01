@@ -196,6 +196,9 @@ const Fiche = {
     const pieces = Array.isArray(f.pieces) ? f.pieces : [];
     const dernier = journal && journal.length ? journal[journal.length - 1] : null;
     const charger = (nom) => () => appel(`photo?nom=${encodeURIComponent(nom)}`, true).then((b) => this._url(b));
+    // Photo du serveur = l'originale : on lui applique sa mise en page (rotation, cadre), comme dans le formulaire et le PDF.
+    const chargerVue = (nom, mep) => () => appel(`photo?nom=${encodeURIComponent(nom)}`, true)
+      .then(async (b) => this._url(mep && window.AMGT4CEM_PhotosVue ? await AMGT4CEM_PhotosVue.vue(b, mep, 1200) : b));
     return {
       ...resume,
       titre: f.titre || resume.titre,
@@ -218,7 +221,7 @@ const Fiche = {
       nbPhotos: pieces.length,
       photos: pieces.map((piece) => ({
         commentaire: piece.commentaire || '',
-        photo: piece.nom ? charger(piece.nom) : null,
+        photo: piece.nom ? chargerVue(piece.nom, piece.mep || null) : null,
         calque: piece.annotations && piece.annotations.nom ? charger(piece.annotations.nom) : null,
       })),
       journal: journal || null,
@@ -330,13 +333,14 @@ const Fiche = {
       s.append(el('p', 'amgt-fc__absent', 'Visibles avec une connexion.'));
       return s;
     }
-    const grille = el('div', `amgt-fc__galerie${n === 1 ? ' amgt-fc__galerie--une' : ''}`);
+    const grille = el('div', 'amgt-fc__galerie');
     d.photos.forEach((p, i) => grille.append(this._photo(p, i)));
     s.append(grille);
     return s;
   },
 
-  /** Une photo : vignette (proportions d'origine, calque d'annotations par-dessus) ; un toucher l'élargit ou la réduit. */
+  /** Une photo, présentée comme dans le formulaire de modification (décision du 01.12.2026) : photo ENTIÈRE de 110 px de large
+   *  à gauche (calque d'annotations par-dessus), « Photo 01 » et commentaire à droite ; un toucher l'élargit ou la réduit. */
   _photo(p, i) {
     const carte = el('figure', 'amgt-fc__photo');
     const cadre = el('button', 'amgt-fc__photo-cadre');
@@ -348,7 +352,10 @@ const Fiche = {
     img.decoding = 'async';
     cadre.append(img);
     carte.append(cadre);
-    if (p.commentaire) carte.append(el('figcaption', 'amgt-fc__photo-texte', p.commentaire));
+    const texte = el('figcaption', 'amgt-fc__photo-texte');
+    texte.append(el('strong', 'amgt-fc__photo-num', `Photo ${String(i + 1).padStart(2, '0')}`));
+    if (p.commentaire) texte.append(el('span', 'amgt-fc__photo-comm', p.commentaire));
+    carte.append(texte);
     if (p.photo) p.photo().then((u) => { if (u) img.src = u; else carte.classList.add('amgt-fc__photo--perdue'); }).catch(() => carte.classList.add('amgt-fc__photo--perdue'));
     if (p.calque) {
       const calque = el('img', 'amgt-fc__calque');

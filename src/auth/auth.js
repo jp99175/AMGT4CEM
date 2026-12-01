@@ -60,7 +60,7 @@ const AMGT4CEM_Auth = {
     this._store(null);
   },
 
-  async call(path, { method = 'GET', body, auth = true, headers = {}, raw, blob } = {}) {
+  async call(path, { method = 'GET', body, auth = true, headers = {}, raw, blob, reponse } = {}) {
     if (!this.configured()) throw new Error("Aucun serveur n'est configuré (options.serverUrl dans config.js).");
     const h = { ...headers };
     if (body !== undefined && !raw) h['Content-Type'] = 'application/json';
@@ -73,6 +73,7 @@ const AMGT4CEM_Auth = {
       throw new Error('Serveur injoignable (réseau, ou adresse non autorisée).');
     }
     if (blob && response.ok) return response.blob();
+    if (reponse && response.ok) return response; // réponse brute (en-têtes + corps), ex. vignette de couverture
     let data = {};
     try { data = await response.json(); } catch (err) { /* corps vide */ }
     if (response.status === 401 && auth && s) this.logout(); // jeton refusé : on ne le garde pas

@@ -40,8 +40,8 @@ function idLine(entry) {
   return [v, day ? `du ${day}` : ''].filter(Boolean).join(' ');
 }
 
-// Vignettes : petite image de la photo de couverture (sans annotations, avec son pivotement et son recadrage), calculée une fois par
-// session puis gardée en mémoire (la liste peut être longue : on ne charge jamais les photos en taille réelle dans la liste).
+// Vignettes : carré de la photo de couverture (sans annotations, avec son pivotement, son recadrage et le cadrage choisi pour la
+// vignette, src/photosVue.js), calculé une fois par session puis gardé en mémoire.
 const vignettes = new Map();
 async function vignetteDe(entry) {
   const pieces = entry.pieces || [];
@@ -49,31 +49,17 @@ async function vignetteDe(entry) {
   if (!meta) return null;
   const record = await AMGT4CEM_Annotate.Store.get(meta.id);
   if (!record) return null;
-  const cle = `${meta.id}|${JSON.stringify(record.mep || null)}`;
+  const cle = `${meta.id}|${JSON.stringify(record.mep || null)}|${entry.couvertureCadrage}`;
   if (vignettes.has(cle)) return vignettes.get(cle);
-  const base = record.mep && AMGT4CEM_Annotate.vue ? await AMGT4CEM_Annotate.vue(record.blob, record.mep, 160) : record.blob;
-  const bmp = await createImageBitmap(base);
-  const k = Math.min(1, 128 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(bmp.width * k));
-  c.height = Math.max(1, Math.round(bmp.height * k));
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  if (bmp.close) bmp.close();
-  const url = c.toDataURL('image/jpeg', 0.8);
+  const url = await AMGT4CEM_PhotosVue.carree(record.blob, record.mep || null, entry.couvertureCadrage, 128);
   vignettes.set(cle, url);
   return url;
 }
 
 // Entrée envoyée dont les photos ne sont plus sur cet appareil : photo de couverture lue sur le serveur (même route que le pop-up de la carte).
-const vignettesServeur = new Map();
 async function vignetteServeur(entry) {
   if (!entry.reference || !AMGT4CEM_Auth.session()) return null;
-  const cle = `${entry.reference}@${entry.version || 1}`;
-  if (!vignettesServeur.has(cle)) {
-    vignettesServeur.set(cle, AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(entry.reference)}/couverture?v=${entry.version || 1}`, { blob: true })
-      .then((b) => URL.createObjectURL(b)).catch(() => { vignettesServeur.delete(cle); return null; }));
-  }
-  return vignettesServeur.get(cle);
+  return AMGT4CEM_PhotosVue.couvertureServeur(entry.reference, entry.version, 128).catch(() => null);
 }
 
 SIG.vignetteServeur = vignetteServeur; // aussi utilisée par la liste « Toutes les entrées » (all.js)

@@ -166,7 +166,7 @@ function corsHeaders(request, env) {
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, X-Depot-Code, X-Signalement-Id, X-Flux, X-Fichier, X-Epoque, Content-Type, If-Match, If-None-Match',
-    'Access-Control-Expose-Headers': 'ETag',
+    'Access-Control-Expose-Headers': 'ETag, X-Mep, X-Cadrage',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -1158,7 +1158,12 @@ async function routeDepot(request, env, url) {
     if (!nom) throw new HttpError(404, 'Aucune photo.');
     const o = await env.DEPOTS.get(`${BASE}/${mCouv[1]}/pieces/${nom}`);
     if (!o) throw new HttpError(404, 'Photo introuvable.');
-    return { status: 200, raw: o.body, type: 'image/jpeg', headers: { 'Cache-Control': 'private, max-age=300' } };
+    // Mise en page de la photo (rotation, cadre) et cadrage de la vignette carrée : l'appareil les applique (src/photosVue.js).
+    const piece = fiche.pieces.find((m) => m && m.nom === nom) || {};
+    const entetes = { 'Cache-Control': 'private, max-age=300' };
+    if (piece.mep) entetes['X-Mep'] = encodeURIComponent(JSON.stringify(piece.mep));
+    if (typeof fiche.couvertureCadrage === 'number') entetes['X-Cadrage'] = String(fiche.couvertureCadrage);
+    return { status: 200, raw: o.body, type: 'image/jpeg', headers: entetes };
   }
   // Fiche complète d'une entrée (lecture seule) : fiche.json, avec les noms et trigrammes du rédacteur et des contributeurs.
   const mFiche = /^\/signalements\/(\d{4}-\d{4})\/fiche$/.exec(url.pathname);

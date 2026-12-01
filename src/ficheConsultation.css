@@ -95,19 +95,20 @@
 .amgt-fc__titre .amgt-fc__absent { margin: 0; }
 .amgt-fc__rubrique--vide { padding-top: 8px; padding-bottom: 8px; }
 
-/* Photos : deux colonnes, proportions d'origine ; un toucher élargit la photo sur toute la largeur. */
-.amgt-fc__galerie { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
-.amgt-fc__galerie--une { grid-template-columns: minmax(0, 1fr); }
-.amgt-fc__photo { margin: 0; min-width: 0; }
-.amgt-fc__photo--grande { grid-column: 1 / -1; }
-.amgt-fc__photo-cadre { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--fc-trait); border-radius: 6px; overflow: hidden; background: #e9edf0; cursor: zoom-in; min-height: 80px; }
-.amgt-fc__photo--grande .amgt-fc__photo-cadre { cursor: zoom-out; }
+/* Photos : présentées comme dans le formulaire de modification (décision du 01.12.2026) : une par ligne, photo ENTIÈRE de
+   110 px de large à gauche (jamais rognée, calque par-dessus), « Photo 01 » et commentaire à droite.
+   Un toucher élargit la photo sur toute la largeur (texte dessous) ; un second la réduit. */
+.amgt-fc__galerie { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.amgt-fc__photo { margin: 0; min-width: 0; display: flex; gap: 10px; align-items: flex-start; }
+.amgt-fc__photo--grande { flex-direction: column; }
+.amgt-fc__photo-cadre { position: relative; flex: none; display: block; width: 110px; padding: 0; border: 1px solid var(--fc-trait); border-radius: 6px; overflow: hidden; background: #e9edf0; cursor: zoom-in; min-height: 60px; }
+.amgt-fc__photo--grande .amgt-fc__photo-cadre { width: 100%; cursor: zoom-out; }
 .amgt-fc__photo-cadre img { display: block; width: 100%; height: auto; }
-.amgt-fc__photo:not(.amgt-fc__photo--grande) .amgt-fc__photo-cadre img { aspect-ratio: 4 / 3; object-fit: cover; }
-.amgt-fc__galerie--une .amgt-fc__photo:not(.amgt-fc__photo--grande) .amgt-fc__photo-cadre img { aspect-ratio: auto; max-height: 260px; object-fit: contain; background: #e9edf0; }
 .amgt-fc__photo-cadre img.amgt-fc__calque { position: absolute; inset: 0; height: 100%; pointer-events: none; }
-.amgt-fc__photo--perdue .amgt-fc__photo-cadre::after { content: "Photo indisponible"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--fc-second); }
-.amgt-fc__photo-texte { margin: 4px 2px 0; font-size: 13px; color: var(--fc-second); overflow-wrap: anywhere; }
+.amgt-fc__photo--perdue .amgt-fc__photo-cadre::after { content: "Photo indisponible"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; text-align: center; color: var(--fc-second); }
+.amgt-fc__photo-texte { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+.amgt-fc__photo-num { display: block; color: #0b5c75; }
+.amgt-fc__photo-comm { display: block; color: var(--fc-texte, inherit); white-space: pre-wrap; }
 
 .amgt-fc__texte { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.55; }
 
