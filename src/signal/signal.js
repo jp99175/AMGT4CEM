@@ -26,8 +26,55 @@ function newId() {
 }
 
 let ecranCourant = 'menu';
+
+// ------------------------------------------------------------------ niveaux et touche « retour » (charte du 02.12.2026)
+// Niveaux : menu 0 ; listes 1 ; formulaire 1, ou 2 s'il vient d'une liste ; choix du point sur la carte : formulaire + 1.
+// Chaque niveau a une entrée d'historique : la touche « retour » du téléphone (geste de retour de l'iPad) remonte d'un niveau.
+let niveauHist = 0;
+let ignorerPop = 0;
+let annulerCarte = null; // retour du choix du point vers le formulaire
+const LISTES = ['draft', 'file', 'envoye', 'all'];
+function niveauDe(name) {
+  if (name === 'menu') return 0;
+  if (name === 'list' || name === 'all') return 1;
+  const form = LISTES.includes(origin) ? 2 : 1;
+  return name === 'map' ? form + 1 : form;
+}
+function synchroHistorique(n) {
+  if (n > niveauHist) {
+    while (niveauHist < n) history.pushState({ amgtSaisie: ++niveauHist }, '');
+  } else if (n < niveauHist) {
+    const k = niveauHist - n;
+    niveauHist = n;
+    ignorerPop += 1;
+    history.go(-k);
+  }
+}
+window.addEventListener('popstate', async () => {
+  const st = history.state;
+  if (st && st.amgtFiche) return; // la fiche de consultation gère sa propre entrée
+  if (ignorerPop) { ignorerPop -= 1; return; }
+  const n = (st && st.amgtSaisie) || 0;
+  niveauHist = n;
+  if (n >= niveauDe(ecranCourant)) return;
+  if (ecranCourant === 'map') { if (annulerCarte) annulerCarte(); return; }
+  if (ecranCourant === 'form') {
+    const ok = await SIG.Form.annuler();
+    if (!ok) history.pushState({ amgtSaisie: ++niveauHist }, ''); // on reste dans le formulaire
+    return;
+  }
+  await backToMenu();
+});
+
+/** Bandeau du menu et des listes (src/bandeau.js) : « Saisie », puis l'écran actuel. */
+function bandeau(actuel) {
+  return AMGT4CEM_Bandeau.creer({ onglet: 'signal', racine: { nom: 'Saisie', aller: () => backToMenu() }, actuel: actuel || null });
+}
+SIG.bandeau = bandeau;
+
 function showScreen(name) {
   ecranCourant = name;
+  synchroHistorique(niveauDe(name));
   screens.menu.classList.toggle('sig4cem-hidden', name !== 'menu');
   if (name !== 'map') SIG.MapPicker.close();
   if (name !== 'form') SIG.Form.close();
@@ -36,13 +83,29 @@ function showScreen(name) {
 }
 
 // ------------------------------------------------------------------ menu
+/** Ligne de menu de la charte : libellé, compteur, chevron. */
 function item(label, counter, onClick) {
-  const btn = h('button', { type: 'button', class: `sig4cem-item${onClick ? '' : ' sig4cem-item--off'}${counter.sub ? ' sig4cem-item--sub' : ''}` },
-    h('span', { class: 'sig4cem-item__label', text: label }),
-    h('span', { class: 'sig4cem-item__counter', text: counter.text }));
+  const chevron = h('span', { class: 'amgt-ligne__chevron' });
+  chevron.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›';
+  const btn = h('button', { type: 'button', class: 'amgt-ligne' },
+    h('span', { class: 'amgt-ligne__texte', text: label }),
+    h('span', { class: 'amgt-ligne__compteur', text: counter.text }),
+    chevron);
   if (onClick) btn.addEventListener('click', onClick);
   else btn.disabled = true;
   return btn;
+}
+
+/** Cadre de la charte : titre avec icône du registre, puis son contenu. */
+function cadre(icone, titre, ...contenu) {
+  const t = h('h2', { class: 'amgt-cadre__titre' });
+  // Icône du registre, ou dessin de la barre de navigation (« saisie » : formulaire au crayon de Jph).
+  const dessin = icone === 'saisie'
+    ? `<span class="amgt-cadre__masque" style="width:20px;height:20px;-webkit-mask-image:url('./src/nav/icone-saisie.svg');mask-image:url('./src/nav/icone-saisie.svg')"></span>`
+    : (window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg(icone) : '');
+  t.innerHTML = `<span class="amgt-cadre__ic" aria-hidden="true">${dessin}</span>`;
+  t.append(h('span', { text: titre }));
+  return h('section', { class: 'amgt-cadre' }, t, ...contenu);
 }
 
 /**
@@ -63,11 +126,11 @@ async function renderMenuSansConnexion() {
   if (notice) { parts.push(h('p', { class: 'sig4cem-notice', text: notice })); notice = ''; }
   parts.push(h('p', { text: 'Connexion requise : la saisie et la consultation des signalements et des demandes sont réservées aux agents identifiés.' }));
   if (surAppareil) parts.push(h('p', { text: 'Les entrées déjà enregistrées sur cet appareil réapparaîtront après la connexion.' }));
-  parts.push(connect);
   screens.menu.textContent = '';
   screens.menu.append(
-    h('header', { class: 'sig4cem-header' }, h('h1', { text: 'SIG4CEM' }), h('p', { text: 'Signalements et demandes' })),
-    h('nav', { class: 'sig4cem-menu', 'aria-label': 'Connexion' }, ...parts),
+    bandeau(),
+    h('nav', { class: 'sig4cem-menu', 'aria-label': 'Connexion' }, ...(parts.length && parts[0].classList.contains('sig4cem-notice') ? [parts.shift()] : []),
+      cadre('personnes', 'Connexion', h('div', { class: 'amgt-cadre__corps' }, ...parts, connect))),
     h('footer', { class: 'sig4cem-footer' }, identityLine()));
 }
 
@@ -76,25 +139,23 @@ async function renderMenu() {
   const c = await SIG.Entries.counts();
   const enFile = c.file + c.erreur;
   // Toutes les entrées : compte du serveur (actives dans le système), demandé en arrière-plan pour ne pas retarder le menu.
-  const allCounter = h('span', { class: 'sig4cem-item__counter', text: AMGT4CEM_Auth.session() ? '(…)' : '(connexion requise)' });
-  const allItem = h('button', { type: 'button', class: 'sig4cem-item sig4cem-item--sub' }, h('span', { class: 'sig4cem-item__label', text: 'Signalement/demande' }), allCounter);
-  allItem.addEventListener('click', () => openAll());
-  if (AMGT4CEM_Auth.session()) SIG.All.count().then((n) => { allCounter.textContent = n == null ? '(indisponible)' : `(${n})`; });
+  const allItem = item('Signalement / demande', { text: '…' }, () => openAll());
+  const allCounter = allItem.querySelector('.amgt-ligne__compteur');
+  SIG.All.count().then((n) => { allCounter.textContent = n == null ? 'indisponible' : String(n); });
+  // Menu en cadres (charte du 02.12.2026). Icônes du registre, en attendant éventuellement des dessins de Jph.
   const nav = h('nav', { class: 'sig4cem-menu', 'aria-label': 'Signalements et demandes' },
-    h('h2', { text: 'NOUVELLE ENTRÉE' }),
-    item('Signalement/demande', { text: '', sub: true }, startNewEntry),
-    h('h3', { text: 'Mes entrées' }),
-    item('Draft', { text: `(${c.draft} en local)`, sub: true }, () => openList('draft')),
-    item('Téléversement en cours', { text: `(${enFile}/${c.lot})`, sub: true }, () => openList('file')),
-    item('Mes dernières entrées', { text: `(${c.envoye})`, sub: true }, () => openList('envoye')),
-    h('h3', { text: 'Toutes les entrées' }),
-    allItem);
+    cadre('saisie', 'Nouvelle entrée', item('Signalement / demande', { text: '' }, startNewEntry)),
+    cadre('enregistrerLocal', 'Mes entrées',
+      item('Draft', { text: `${c.draft} en local` }, () => openList('draft')),
+      item('Téléversement en cours', { text: `${enFile}/${c.lot}` }, () => openList('file')),
+      item('Mes dernières entrées', { text: String(c.envoye) }, () => openList('envoye'))),
+    cadre('personnes', 'Toutes les entrées', allItem));
   const parts = [nav];
   if (c.erreur) parts.unshift(h('p', { class: 'sig4cem-badge', text: `${c.erreur} entrée(s) en erreur d'envoi` }));
   if (notice) { parts.unshift(h('p', { class: 'sig4cem-notice', text: notice })); notice = ''; }
   screens.menu.textContent = '';
   screens.menu.append(
-    h('header', { class: 'sig4cem-header' }, h('h1', { text: 'SIG4CEM' }), h('p', { text: 'Signalements et demandes' })),
+    bandeau(),
     ...parts,
     h('footer', { class: 'sig4cem-footer' }, identityLine()));
 }
@@ -214,6 +275,7 @@ async function startNewEntry() {
 
 /** Écran carte, tout de suite ; la validation ouvre (ou rouvre) le formulaire. */
 function pickPosition(entryId, position) {
+  annulerCarte = () => openForm(entryId, position, true);
   showScreen('map');
   SIG.MapPicker.open({
     position,
@@ -222,6 +284,8 @@ function pickPosition(entryId, position) {
   });
 }
 
+const TITRES_LISTES = { draft: 'Draft', file: 'Téléversement en cours', envoye: 'Mes dernières entrées', all: 'Toutes les entrées' };
+
 function openForm(entryId, position, reuse, entry) {
   showScreen('form');
   SIG.Form.open({
@@ -229,11 +293,14 @@ function openForm(entryId, position, reuse, entry) {
     position,
     reuse,
     entry,
+    // Chaîne du bandeau : « Saisie › [liste d'origine] › Modifier … » ; la liste ramène comme « Annuler les modifications ».
+    fil: LISTES.includes(origin) ? [{ nom: TITRES_LISTES[origin], aller: () => SIG.Form.annuler() }] : [],
     onChangePosition: () => pickPosition(entryId, SIG.Form.position),
-    onCancel: async () => {
+    onCancel: async (destination) => {
       // Révision ouverte puis abandonnée sans rien enregistrer : la copie de travail n'a plus lieu d'être (la version du serveur reste).
       const e = await SIG.Entries.get(entryId);
       if (e && e.importe) await SIG.Entries.remove(entryId);
+      if (destination === 'menu') { ficheDOrigine = null; await backToMenu(); return; } // « Saisie » du bandeau
       // Modification lancée depuis une fiche : retour à cette fiche (décision du 01.12.2026).
       const ref = ficheDOrigine;
       ficheDOrigine = null;

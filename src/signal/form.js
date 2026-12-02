@@ -25,6 +25,7 @@ SIG.Form = {
   photos: [],
   editing: null, // entrée rouverte depuis une liste (null : nouvelle entrée)
   retirees: new Set(), // photos grisées (retirées) : supprimées seulement à l'enregistrement, local ou envoi
+  annuler: async () => true, // remplacé à l'ouverture du formulaire (voir open)
 
   /** Cadre titré (icône du registre + titre), comme les rubriques de la fiche de consultation. */
   _cadre(icone, titre, ...contenu) {
@@ -89,13 +90,10 @@ SIG.Form = {
     f.btnLocal.innerHTML = `${ico('enregistrerLocal')}<span>Enregistrer en local</span>`;
     f.btnSend = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--primary sig4cem-btn--enr' });
     f.btnSend.innerHTML = `${ico('envoyer')}<span>Enregistrer et envoyer</span>`;
-    f.title = h('h2', { text: 'Nouvelle entrée' });
-    // Bandeau comme celui de la fiche de consultation ; la flèche fait comme « Annuler les modifications ».
-    f.retour = h('button', { type: 'button', class: 'sig4cem-form__retour', title: 'Annuler les modifications', 'aria-label': 'Annuler les modifications' });
-    f.retour.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('retour', { taille: 26, trait: 1.4 }) : '←';
-    f.retour.addEventListener('click', () => f.btnCancel.click());
+    f.title = { textContent: 'Nouvelle entrée' }; // titre de l'écran, affiché dans le bandeau (src/bandeau.js)
+    f.bandeau = h('div', { class: 'sig4cem-form__bandeau' });
     this.el = h('section', { class: 'sig4cem-screen sig4cem-screen--form sig4cem-hidden' },
-      h('header', { class: 'sig4cem-form__bandeau' }, f.retour, f.title),
+      f.bandeau,
       f.fields,
       h('div', { class: 'sig4cem-actions' }, f.btnLocal, f.btnSend),
       f.btnCancel);
@@ -321,7 +319,19 @@ SIG.Form = {
    * Ouvre le formulaire pour une nouvelle entrée (`reuse` : revenir du choix de position sans tout effacer),
    * ou pour une entrée déjà enregistrée (`entry` : brouillon ou envoi en attente rouvert depuis une liste).
    */
-  open({ entryId, position, reuse, entry, onSave, onChangePosition, onCancel }) {
+  /** Bandeau de la charte : « Saisie › [liste d'origine] › Modifier l'entrée … ». « Saisie » abandonne et ramène au menu ;
+   *  la liste d'origine (ou « … ») fait comme « Annuler les modifications ». Confirmation si quelque chose a changé. */
+  _bandeau(fil) {
+    const nouveau = AMGT4CEM_Bandeau.creer({
+      onglet: 'signal',
+      racine: { nom: 'Saisie', aller: () => this.annuler('menu') },
+      chemin: fil && fil.length ? fil : [],
+      actuel: this.f.title.textContent,
+    });
+    this.f.bandeau.replaceChildren(nouveau);
+  },
+
+  open({ entryId, position, reuse, entry, onSave, onChangePosition, onCancel, fil }) {
     this._build();
     const f = this.f;
     if (!reuse) {
@@ -334,6 +344,8 @@ SIG.Form = {
       this.couvertureCadrage = entry && typeof entry.couvertureCadrage === 'number' ? entry.couvertureCadrage : null;
       this.cadrageDe = this._couvertureId(); // le cadrage enregistré vaut pour la couverture enregistrée
       f.title.textContent = entry ? `Modifier l'entrée${entry.reference ? ` ${entry.reference}` : ''}` : 'Nouvelle entrée';
+      this._fil = fil || [];
+      this._bandeau(this._fil);
       f.fields.classList.remove('sig4cem-hidden');
       this._fillTypes();
       if (entry) {
@@ -357,19 +369,23 @@ SIG.Form = {
     this.el.classList.remove('sig4cem-hidden');
     f.pos.onclick = () => onChangePosition();
     f.clearPos.onclick = () => { this.position = null; this._showPosition(); };
-    f.btnCancel.onclick = async () => {
-      if (this.editing && this.modifie && !confirm('Abandonner les modifications de cette entrée ?')) return;
+    // Abandon (bouton « Annuler les modifications », bandeau, touche « retour ») ; `destination` 'menu' : retour au menu Saisie.
+    // @returns {Promise<boolean>} false si l'agent renonce à abandonner.
+    this.annuler = async (destination) => {
+      if (this.editing && this.modifie && !confirm('Abandonner les modifications de cette entrée ?')) return false;
       if (this.editing) {
         // Entrée déjà enregistrée : annuler ne supprime rien de ce qui existait ; seules les photos ajoutées pendant cette modification partent.
         const kept = new Set((this.editing.pieces || []).map((m) => m.id));
         for (const m of this.photos) if (!kept.has(m.id)) { try { await AMGT4CEM_Annotate.Store.remove(m.id); } catch (err) { console.warn('[SIG4CEM] Photo non supprimée :', err); } }
-        onCancel();
-        return;
+        onCancel(destination);
+        return true;
       }
-      if (this.photos.length && !confirm('Abandonner cette entrée et ses photos ?')) return;
+      if (this.photos.length && !confirm('Abandonner cette entrée et ses photos ?')) return false;
       try { await AMGT4CEM_Annotate.Store.removeForPoint(this.entryId); } catch (err) { console.warn('[SIG4CEM] Photos non supprimées :', err); }
-      onCancel();
+      onCancel(destination);
+      return true;
     };
+    f.btnCancel.onclick = () => this.annuler();
     const save = (send) => async () => {
       const data = this._collect();
       if (!data) return;

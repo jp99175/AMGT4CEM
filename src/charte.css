@@ -1,0 +1,61 @@
+/*
+ * Charte commune des écrans (décisions de Jph du 02.12.2026) : fiche de consultation, Saisie, Réglages.
+ * Une seule couleur d'accent, le bleu pétrole ; bandeau à chaîne de menus ; cadres ; lignes de menu ; boutons.
+ * Couleurs d'état gardées ailleurs (vert réussi, rouge erreur, ambre avertissement, couleurs des statuts).
+ */
+:root {
+  --amgt-petrole: #0b5c75;      /* accent : boutons principaux, liens, icônes, choix actif */
+  --amgt-petrole-clair: #e3f0f4; /* survol, sélection */
+  --amgt-texte: #2b3238;
+  --amgt-second: #56626c;       /* texte secondaire, aides */
+  --amgt-trait: #dde3e8;        /* bords des cadres, séparateurs */
+  --amgt-bord-btn: #b9c6cf;     /* bord des boutons secondaires */
+  --amgt-fond: #f2f4f6;         /* fond des pages */
+}
+
+/* ------------------------------------------------------------------ bandeau (src/bandeau.js) */
+.amgt-bandeau {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: env(safe-area-inset-top, 0px) 8px 0 4px;
+  background: var(--amgt-petrole);
+  color: #fff;
+  box-sizing: border-box;
+}
+.amgt-bandeau__fil { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; overflow: hidden; white-space: nowrap; font-size: 17px; }
+.amgt-bandeau__groupe { display: inline-flex; align-items: center; min-width: 0; flex: none; }
+.amgt-bandeau__groupe[hidden] { display: none; }
+.amgt-bandeau__groupe--actuel { flex: 0 1 auto; min-width: 0; }
+.amgt-bandeau__fil--mesure .amgt-bandeau__groupe--actuel { flex: none; }
+.amgt-bandeau__sep { flex: none; padding: 0 4px; opacity: 0.75; }
+.amgt-bandeau__groupe--seul > .amgt-bandeau__sep { display: none; }
+/* Zones cliquables : rien ne les distingue au repos ; seulement au survol de la souris (et au clavier). */
+.amgt-bandeau__lien { display: inline-flex; align-items: center; min-height: 44px; min-width: 32px; padding: 0 4px; font: inherit; color: inherit; background: none; border: none; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+span.amgt-bandeau__lien { cursor: default; }
+@media (hover: hover) { button.amgt-bandeau__lien:hover { background: rgba(255, 255, 255, 0.14); } }
+.amgt-bandeau__lien:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.amgt-bandeau__icone { justify-content: center; min-width: 44px; padding: 0 6px; }
+.amgt-bandeau__ic { display: block; flex: none; }
+.amgt-bandeau__ic--img { background: #fff; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+svg.amgt-bandeau__ic { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.amgt-bandeau__racine { font-weight: 700; }
+.amgt-bandeau__actuel { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+
+/* ------------------------------------------------------------------ cadres et lignes de menu */
+.amgt-cadre { margin: 0 0 10px; background: #fff; border: 1px solid var(--amgt-trait); border-radius: 8px; overflow: hidden; }
+.amgt-cadre__titre { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px 6px; font-size: 15px; font-weight: 600; color: var(--amgt-texte); }
+.amgt-cadre__ic { flex: none; display: flex; color: var(--amgt-petrole); }
+.amgt-cadre__masque { display: block; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.amgt-cadre__corps { padding: 0 14px 12px; }
+/* Ligne de menu : libellé, aide en gris, compteur à droite, chevron bleu pétrole ; séparées par un fin trait. */
+.amgt-ligne { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0; padding: 10px 14px; box-sizing: border-box; font: inherit; font-size: 16px; text-align: left; color: var(--amgt-texte); background: none; border: none; border-top: 1px solid var(--amgt-trait); cursor: pointer; }
+.amgt-cadre__titre + .amgt-ligne { border-top: none; }
+.amgt-ligne:disabled { cursor: default; color: var(--amgt-second); }
+@media (hover: hover) { .amgt-ligne:hover:not(:disabled) { background: var(--amgt-petrole-clair); } }
+.amgt-ligne:focus-visible { outline: 2px solid var(--amgt-petrole); outline-offset: -2px; }
+.amgt-ligne__texte { flex: 1; min-width: 0; }
+.amgt-ligne__aide { display: block; font-size: 13px; color: var(--amgt-second); }
+.amgt-ligne__compteur { flex: none; font-size: 14px; color: var(--amgt-second); }
+.amgt-ligne__chevron { flex: none; display: flex; color: var(--amgt-petrole); }

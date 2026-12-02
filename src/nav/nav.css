@@ -146,8 +146,9 @@ html.amgt-has-nav[data-app="signal"] body { height: auto; min-height: 100%; box-
 html.amgt-has-nav #sig4cem-root { position: relative; }
 .amgt-nav-account--signal {
   position: absolute;
-  top: 18px;
-  right: 16px;
+  top: 4px; /* dans le bandeau bleu pétrole du menu Saisie (charte du 02.12.2026) */
+  right: 12px;
+  border-color: #fff;
 }
 #sig4cem-root:has(> .sig4cem-screen--menu.sig4cem-hidden) > .amgt-nav-account--signal { display: none; }
 

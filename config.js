@@ -174,6 +174,7 @@ const AMGT4CEM_CONFIG = {
         './src/auth/auth.js',
         './src/stockage.js',
         './src/auth/authUi.js',
+        './src/bandeau.js',
         './src/photosVue.js',
         './src/ficheConsultation.js',
         './src/signalementsLayer.js',
@@ -276,6 +277,7 @@ const AMGT4CEM_CONFIG = {
         './src/annotate/editor.js',
         './src/annotate/annotate.js',
         './src/signal/form.js',
+        './src/bandeau.js',
         './src/photosVue.js',
         './src/ficheConsultation.js',
         './src/signal/list.js',
@@ -306,7 +308,7 @@ const AMGT4CEM_CONFIG = {
 // l'original dans la liste de la page seulement : les interfaces ?app= ne sont jamais touchées.
 AMGT4CEM_CONFIG.defaultPage = 'carto';
 AMGT4CEM_CONFIG.pages = (function (apps) {
-  const NAV_STYLES = ['./src/nav/nav.css'];
+  const NAV_STYLES = ['./src/charte.css', './src/nav/nav.css'];
   const NAV_SCRIPTS = ['./src/nav/nav.js'];
   const avecNav = (app) => ({
     ...app,

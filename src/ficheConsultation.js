@@ -107,14 +107,19 @@ const Fiche = {
     const racine = el('div', 'amgt-fc');
     racine.setAttribute('role', 'dialog');
     racine.setAttribute('aria-label', `Fiche ${this._ctx.reference}`);
-    const tete = el('header', 'amgt-fc__bandeau');
-    const retour = el('button', 'amgt-fc__retour');
-    retour.type = 'button';
-    retour.title = 'Retour';
-    retour.setAttribute('aria-label', 'Retour');
-    retour.innerHTML = `<span class="amgt-fc__retour-tel">${ICO('retour')}</span><span class="amgt-fc__retour-pc">${ICO('fermer')}</span>`;
-    retour.addEventListener('click', () => this.fermer());
-    tete.append(retour, el('h2', 'amgt-fc__categorie', 'Signalement / demande'));
+    // Bandeau de la charte (src/bandeau.js) : « Carte › 2026-0002 », ou « Saisie › Mes dernières entrées › 2026-0002 » depuis
+    // une liste (ctx.fil). Le niveau au-dessus ferme la fiche. Sur grand écran (panneau à droite), une croix ferme aussi.
+    const fermer = el('button', 'amgt-fc__retour');
+    fermer.type = 'button';
+    fermer.title = 'Fermer la fiche';
+    fermer.setAttribute('aria-label', 'Fermer la fiche');
+    fermer.innerHTML = `<span class="amgt-fc__retour-pc">${ICO('fermer')}</span>`;
+    fermer.addEventListener('click', () => this.fermer());
+    const fil = this._ctx.fil || { onglet: 'carto', racine: { nom: 'Carte', aller: () => this.fermer() } };
+    const tete = window.AMGT4CEM_Bandeau
+      ? AMGT4CEM_Bandeau.creer({ onglet: fil.onglet, racine: fil.racine, chemin: fil.chemin || [], actuel: this._ctx.reference, droite: fermer })
+      : el('header');
+    tete.classList.add('amgt-fc__bandeau');
     this._corps = el('div', 'amgt-fc__corps');
     this._pied = el('footer', 'amgt-fc__actions');
     racine.append(tete, this._corps, this._pied);
@@ -301,7 +306,7 @@ const Fiche = {
     const natureFr = typeDef.fr || this._libelle('natures', d.nature || typeDef.nature).fr || '';
     const domaineFr = d.domaine ? (this._libelle('domaines', d.domaine).fr || d.domaine) : '';
     const s = el('section', 'amgt-fc__entete');
-    s.append(el('p', 'amgt-fc__ref', d.reference));
+    s.append(el('p', 'amgt-fc__ref', `Signalement / demande · ${d.reference}`)); // la catégorie quitte le bandeau (chaîne des menus)
     s.append(el('h1', 'amgt-fc__nom', d.titre || natureFr || 'Entrée'));
     const nd = [natureFr, domaineFr].filter(Boolean).join(' – ');
     if (nd) s.append(el('p', 'amgt-fc__type', nd));

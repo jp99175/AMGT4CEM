@@ -154,9 +154,8 @@ SIG.List = {
     const el = this.el;
     el.textContent = '';
 
-    const back = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--small', text: '← Menu' });
-    back.addEventListener('click', () => this.ctx.back());
-    el.append(h('div', { class: 'sig4cem-list__top' }, back, h('h2', { text: `${TITRES[this.kind]} (${rows.length})` })));
+    // Bandeau de la charte : « Saisie › Mes dernières entrées (12) » ; « Saisie » ramène au menu.
+    el.append(SIG.bandeau(`${TITRES[this.kind]} (${rows.length})`));
     if (this.notice) el.append(h('p', { class: 'sig4cem-notice', text: this.notice }));
 
     if (this.kind === 'envoye') el.append(this._filterBar());
@@ -269,6 +268,9 @@ SIG.List = {
           resume: { ...entry, _statutTraitement: entry._statutTraitement },
           local: () => SIG.Entries.get(entry.id),
           modifier: this.ctx.revise ? { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => this.ctx.revise(entry.reference)) } : null,
+          // Bandeau de la fiche : « Saisie › Mes dernières entrées › 2026-0002 ».
+          fil: { onglet: 'signal', racine: { nom: 'Saisie', aller: () => AMGT4CEM_FicheConsultation.fermer(() => this.ctx.back()) },
+            chemin: [{ nom: TITRES[this.kind], aller: () => AMGT4CEM_FicheConsultation.fermer() }] },
           onStatut: async () => { statutsCache = null; await this.render(); },
           onSupprime: async () => { await SIG.Entries.remove(entry.id); await this.render(); },
         });

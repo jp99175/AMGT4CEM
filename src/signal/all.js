@@ -77,12 +77,10 @@ SIG.All = {
     }
     this.el.classList.remove('sig4cem-hidden');
     this.el.textContent = '';
-    this.el.append(h('p', { class: 'sig4cem-note', text: 'Chargement…' }));
+    this.el.append(SIG.bandeau('Toutes les entrées'), h('p', { class: 'sig4cem-note', text: 'Chargement…' }));
     const rows = await this.fetch();
-    const back = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-btn--small', text: '← Menu' });
-    back.addEventListener('click', () => ctx.back());
     this.el.textContent = '';
-    this.el.append(h('div', { class: 'sig4cem-list__top' }, back, h('h2', { text: `Signalement/demande${rows ? ` (${rows.length})` : ''}` })));
+    this.el.append(SIG.bandeau(`Toutes les entrées${rows ? ` (${rows.length})` : ''}`));
     if (!rows) {
       this.el.append(h('p', { class: 'sig4cem-note', text: 'Lecture impossible : connexion requise ou serveur injoignable.' }));
       return;
@@ -124,6 +122,8 @@ SIG.All = {
       reference: e.reference,
       resume: e,
       modifier: { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => ctx.revise(e.reference)) },
+      fil: { onglet: 'signal', racine: { nom: 'Saisie', aller: () => AMGT4CEM_FicheConsultation.fermer(() => ctx.back()) },
+        chemin: [{ nom: 'Toutes les entrées', aller: () => AMGT4CEM_FicheConsultation.fermer() }] },
       onStatut: () => this.open(ctx),
       onSupprime: () => this.open(ctx),
     });

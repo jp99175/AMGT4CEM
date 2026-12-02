@@ -44,13 +44,9 @@
 .amgt-fc__retour { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: #fff; cursor: pointer; border-radius: 6px; }
 .amgt-fc__retour svg { stroke-width: 1.6; }
 .amgt-fc__retour:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.amgt-fc__retour-pc { display: none; }
+.amgt-fc__retour { display: none; }
 @media (min-width: 900px) {
-  .amgt-fc__bandeau { order: 0; }
-  .amgt-fc__retour { order: 2; margin-left: auto; }
-  .amgt-fc__retour-tel { display: none; }
-  .amgt-fc__retour-pc { display: flex; }
-  .amgt-fc__categorie { padding-left: 8px; }
+  .amgt-fc__retour { display: flex; margin-left: auto; } /* croix du panneau, grand écran seulement */
 }
 .amgt-fc__categorie { margin: 0; font-size: 17px; font-weight: 600; color: #fff; }
 

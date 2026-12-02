@@ -312,10 +312,11 @@ html[data-app="signal"] body {
 .sig4cem-photo-aide { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: 13px; line-height: 1.4; color: #56626c; }
 .sig4cem-photo-aide__ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1px solid #56626c; border-radius: 50%; font-size: 12px; font-weight: 600; font-family: Georgia, serif; }
 
-/* Bandeau du formulaire, comme celui de la fiche de consultation : flèche de retour (= « Annuler les modifications ») et titre. */
-.sig4cem-form__bandeau { display: flex; align-items: center; gap: 6px; margin: -16px -16px 12px; padding: 4px 12px 4px 4px; background: #0b5c75; color: #fff; }
-.sig4cem-form__retour { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; background: none; border: none; color: #fff; cursor: pointer; }
-.sig4cem-form__bandeau h2 { margin: 0 !important; font-size: 17px !important; font-weight: 600; color: #fff; }
+/* Bandeau de la charte (src/bandeau.js, src/charte.css) en tête de chaque écran de Saisie : collé aux bords de la colonne. */
+#sig4cem-root .amgt-bandeau { margin: -16px -16px 12px; }
+.sig4cem-menu .amgt-cadre { margin-bottom: 12px; }
+.sig4cem-menu .amgt-cadre__titre { margin: 0; letter-spacing: 0; font-size: 15px; color: var(--amgt-texte); }
+.sig4cem-menu .amgt-cadre__corps p { margin: 0 0 10px; }
 
 /* Enregistrement : icônes en trait blanches ; « Annuler les modifications » sur toute la largeur, tout à la fin. */
 .sig4cem-btn--enr { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
