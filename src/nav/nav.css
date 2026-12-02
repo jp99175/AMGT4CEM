@@ -57,6 +57,8 @@
   color: #0b5c75;
   font-weight: 600;
 }
+/* Onglet réservé, sans connexion : grisé (le toucher ouvre la fenêtre de connexion). */
+.amgt-nav__tab--off, .amgt-nav__tab--off .amgt-nav__ic, .amgt-nav__tab--off[aria-current="page"] { color: #aab4bc; }
 
 /* Place réservée à la barre. Carte : le corps de page rétrécit, tout ce qui y est positionné (carte, boutons,
    bandeaux) reste au-dessus de la barre. Autres pages : simple marge en bas. */

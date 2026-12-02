@@ -423,15 +423,26 @@ function render() {
     titre.innerHTML = `<span class="amgt-cadre__ic" aria-hidden="true">${window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('personnes') : ''}</span>`;
     titre.append(h('span', { text: 'Connexion' }));
     principal.append(h('section', { class: 'rgl-bloc' }, titre,
-      h('div', { class: 'rgl-bloc__corps' }, h('p', { class: 'rgl-note', text: 'Les réglages sont réservés aux agents identifiés.' }), b)));
+      h('div', { class: 'rgl-bloc__corps' }, h('p', { class: 'rgl-note', text: 'Les réglages sont réservés aux agents identifiés.' }), b)),
+      ligneIdentite(null));
     return;
   }
   for (const b of Reglages.visibles(s)) {
     const el = bloc(b, s);
     if (el) principal.append(el);
   }
+  principal.append(ligneIdentite(s));
   const demande = ecranDemande();
   if (demande) ouvrir(demande);
+}
+
+/** Bas de page, comme dans Saisie : « Connecté : Prénom Nom (matricule) · Se déconnecter » ou « Non connecté · Se connecter ». */
+function ligneIdentite(s) {
+  const btn = h('button', { type: 'button', class: 'rgl-lien', text: s ? 'Se déconnecter' : 'Se connecter' });
+  btn.addEventListener('click', async () => {
+    if (s) { AMGT4CEM_Auth.logout(); render(); } else await demander();
+  });
+  return h('footer', { class: 'rgl-pied' }, h('p', { class: 'rgl-identite' }, s ? `Connecté : ${AMGT4CEM_Auth.label(s)} · ` : 'Non connecté · ', btn));
 }
 
 async function demander() {

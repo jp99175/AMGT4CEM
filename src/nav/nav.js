@@ -40,9 +40,18 @@ const AMGT4CEM_Nav = {
         + `<span>${o.libelle}</span>`;
       if (o.id === courant) a.setAttribute('aria-current', 'page');
       a.addEventListener('click', (e) => this._onTab(e, o, a.href));
+      if (o.protege) a.dataset.protege = '1';
       nav.append(a);
     }
     document.body.append(nav);
+    // Sans connexion, les onglets réservés (Saisie, Réglages) sont grisés ; les toucher ouvre la connexion (décision du 02.12.2026).
+    const griser = () => {
+      const s = this._session();
+      for (const a of nav.querySelectorAll('[data-protege]')) a.classList.toggle('amgt-nav__tab--off', !s);
+    };
+    griser();
+    if (typeof AMGT4CEM_Auth !== 'undefined' && AMGT4CEM_Auth.onChange) AMGT4CEM_Auth.onChange(griser);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) griser(); });
 
     // Saisie : icône de compte en haut à droite, au-dessus du menu de SIG4CEM (masquée sur les autres écrans, voir nav.css).
     const sig = courant === 'signal' && document.getElementById('sig4cem-root');

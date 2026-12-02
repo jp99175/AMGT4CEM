@@ -192,3 +192,8 @@ html[data-app="reglages"] body {
 
 /* Remise à zéro des fiches (remiseAZeroEcran.js) */
 .rgl-sous-titre { margin: 16px 0 6px; font-size: 15px; font-weight: 600; }
+
+/* Bas de page : même ligne d'identité que Saisie (src/signal/signal.css, .sig4cem-footer / .sig4cem-identity). */
+.rgl-pied { margin-top: 28px; }
+.rgl-identite { margin: 0 0 6px; font-size: 13px; color: var(--amgt-second); }
+.rgl-lien { padding: 8px 0; background: none; border: none; color: #1565c0; font-size: 16px; text-decoration: underline; cursor: pointer; }
