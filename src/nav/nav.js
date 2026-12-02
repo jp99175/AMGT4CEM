@@ -53,9 +53,8 @@ const AMGT4CEM_Nav = {
     if (typeof AMGT4CEM_Auth !== 'undefined' && AMGT4CEM_Auth.onChange) AMGT4CEM_Auth.onChange(griser);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) griser(); });
 
-    // Saisie : icône de compte en haut à droite, au-dessus du menu de SIG4CEM (masquée sur les autres écrans, voir nav.css).
-    const sig = courant === 'signal' && document.getElementById('sig4cem-root');
-    if (sig) sig.append(this.compte({ classe: 'amgt-nav-account--signal' }));
+    // L'icône de compte n'est plus posée dans Saisie ni dans Réglages (décision du 02.12.2026) : la ligne « Connecté : … ·
+    // Se déconnecter » en bas de page la remplace. AMGT4CEM_Nav.compte() reste disponible.
   },
 
   async _onTab(e, onglet, href) {

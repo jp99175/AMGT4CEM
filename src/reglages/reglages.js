@@ -406,15 +406,13 @@ Reglages.chaine = (niveau) => {
   sous.firstChild.replaceWith(nouveau);
 };
 
-let compte = null; // icône de compte, créée une seule fois (elle se met à jour seule)
 
 function render() {
-  if (!compte) compte = AMGT4CEM_Nav.compte();
   const s = AMGT4CEM_Auth.session();
   if (!s && ecranOuvert) fermer(); // déconnexion : retour à la page principale
   if (ecranOuvert) return; // ne pas défaire un sous-écran en cours de saisie
   principal.textContent = '';
-  principal.append(bandeau(null, compte)); // « Réglages », icône de compte à droite
+  principal.append(bandeau(null)); // « Réglages » (l'icône de compte est remplacée par la ligne d'identité en bas de page)
 
   if (!s) {
     const b = h('button', { type: 'button', class: 'rgl-btn rgl-btn--primary', text: 'Se connecter' });

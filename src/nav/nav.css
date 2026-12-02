@@ -74,6 +74,21 @@ html.amgt-has-nav:not([data-app="carto"]) body {
 html.amgt-has-nav[data-app="reglages"] body,
 html.amgt-has-nav[data-app="signal"] body { height: auto; min-height: 100%; box-sizing: border-box; }
 
+/* Ligne d'identité (« Connecté : … · Se déconnecter ») juste au-dessus du BUILD quand la page est courte ; après le menu
+   quand il faut défiler (décision du 02.12.2026). La page est une colonne qui remplit l'écran ; la ligne est poussée en bas. */
+html.amgt-has-nav[data-app="reglages"] body,
+html.amgt-has-nav[data-app="signal"] body { display: flex; flex-direction: column; }
+html.amgt-has-nav #sig4cem-root,
+html.amgt-has-nav #reglages-root { flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; }
+html.amgt-has-nav .sig4cem-screen--menu:not(.sig4cem-hidden),
+html.amgt-has-nav .rgl-principal:not([hidden]) { flex: 1 0 auto; display: flex; flex-direction: column; }
+html.amgt-has-nav .sig4cem-footer,
+html.amgt-has-nav .rgl-pied { margin: auto 0 -28px; padding-top: 20px; display: flex; justify-content: flex-end; }
+html.amgt-has-nav .sig4cem-identity,
+html.amgt-has-nav .rgl-identite { margin: 0; text-align: right; font-size: 13px; }
+html.amgt-has-nav .sig4cem-identity .sig4cem-link,
+html.amgt-has-nav .rgl-identite .rgl-lien { padding: 4px 0; font-size: 13px; white-space: nowrap; }
+
 /* Grand écran : la barre passe en haut. */
 @media (min-width: 900px) {
   :root { --amgt-nav-h: 48px; --amgt-nav-safe: 0px; }
