@@ -1,8 +1,9 @@
 /**
  * Rapport PDF d'une entrée envoyée : bouton (icône PDF).
- * Décision du 01.12.2026 : le rapport est fabriqué AU CLIC, sur l'appareil, à partir de la fiche, du journal et des photos du
- * serveur (src/signalements/pdf.js, NS.Pdf.rapport) : statut et historique sont donc à jour. Une copie figée reste jointe à
- * chaque envoi (revisions/v0.NN.pdf) ; elle sert de repli si le rapport ne peut pas être fabriqué.
+ * Décisions du 02.12.2026 : le rapport est le CONSTAT seul (ni statut, ni historique) ; il y en a UN par version de la fiche, rangé
+ * sur le serveur sous son nom RAP_<réf>-<type>-<LIEU>_<AAAAMMJJ>-v0-NN_FR.pdf. Le bouton télécharge ce fichier : c'est le même pour
+ * tout le monde. Un appareil le fabrique (src/signalements/pdf.js) et le dépose seulement s'il n'existe pas encore : juste après un
+ * envoi, ou au premier clic si ce dépôt n'a pas pu se faire.
  * Utilisé par la carte (fenêtre d'une entrée) et par Saisie (listes d'entrées).
  */
 (function () {
@@ -23,18 +24,40 @@ async function preparer() {
   for (const b of BESOINS) if (!b.ok()) await charger(b.src);
 }
 
-/** Rapport à jour fabriqué sur l'appareil ; à défaut, la copie enregistrée à l'envoi de cette version. */
-async function obtenir(reference, version) {
-  try {
-    await preparer();
-    return await window.AMGT4CEM_Signalements.Pdf.rapport(reference);
-  } catch (err) {
-    console.warn('[AMGT4CEM] Rapport à jour impossible, copie enregistrée à l\'envoi :', err);
-    return AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(reference)}/pdf?v=${Number(version) || 1}`, { blob: true });
-  }
+const adresse = (reference, version) => `/signalements/${encodeURIComponent(reference)}/pdf?v=${Number(version) || 1}`;
+
+/** Nom du fichier annoncé par le serveur (X-Nom-Fichier) ; à défaut un nom provisoire. */
+const nomProvisoire = (reference, version) => `RAP_${reference}_v0-${String(version).padStart(2, '0')}_FR.pdf`;
+
+/** Fabrique le rapport sur cet appareil et le dépose sur le serveur (version actuelle de l'entrée seulement). */
+async function fabriquerEtDeposer(reference, version) {
+  await preparer();
+  const pdf = await window.AMGT4CEM_Signalements.Pdf.rapport(reference);
+  const r = await AMGT4CEM_Auth.call(adresse(reference, version), { method: 'PUT', body: pdf, raw: true, headers: { 'Content-Type': 'application/pdf' } });
+  return { pdf, nom: r && r.nom };
 }
 
-const nomFichier = (reference, version) => `FICH_${reference}-v0-${String(version).padStart(2, '0')}_FR.pdf`;
+/** Dépôt du rapport juste après un envoi (rien à faire s'il existe déjà). */
+async function deposer(reference, version) {
+  try {
+    await AMGT4CEM_Auth.call(adresse(reference, version), { reponse: true });
+    return; // déjà rangé sur le serveur
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+  await fabriquerEtDeposer(reference, version);
+}
+
+/** Le rapport du serveur ; s'il n'existe pas encore, il est fabriqué ici puis déposé. */
+async function obtenir(reference, version) {
+  try {
+    const r = await AMGT4CEM_Auth.call(adresse(reference, version), { reponse: true });
+    return { pdf: await r.blob(), nom: r.headers.get('X-Nom-Fichier') };
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+  return fabriquerEtDeposer(reference, version);
+}
 
 /** `telecharger` : enregistre le fichier au lieu de l'ouvrir dans un onglet. */
 async function ouvrir(reference, version, bouton, telecharger) {
@@ -42,13 +65,13 @@ async function ouvrir(reference, version, bouton, telecharger) {
   const fenetre = telecharger ? null : window.open('', '_blank');
   if (bouton) bouton.disabled = true;
   try {
-    const blob = await obtenir(reference, version);
-    const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    const { pdf, nom } = await obtenir(reference, version);
+    const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
     if (fenetre) fenetre.location.href = url;
     else {
       const a = document.createElement('a');
       a.href = url;
-      a.download = nomFichier(reference, version);
+      a.download = nom || nomProvisoire(reference, version);
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -56,7 +79,7 @@ async function ouvrir(reference, version, bouton, telecharger) {
     setTimeout(() => URL.revokeObjectURL(url), 120000);
   } catch (err) {
     if (fenetre) fenetre.close();
-    alert(err.status === 404 ? 'Pas de rapport PDF pour cette version.' : `Rapport PDF indisponible : ${err.message}`);
+    alert(`Rapport PDF indisponible : ${err.message}`);
   } finally {
     if (bouton) bouton.disabled = false;
   }
@@ -64,7 +87,7 @@ async function ouvrir(reference, version, bouton, telecharger) {
 
 window.AMGT4CEM_RapportPdf = {
   ouvrir,
-  nomFichier,
+  deposer,
   /** Bouton à icône seule (23 px, trait fin, bleu). */
   bouton(reference, version) {
     const b = document.createElement('button');

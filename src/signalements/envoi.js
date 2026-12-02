@@ -41,12 +41,7 @@ NS.Envoi = {
       const redacteur = s.redacteur || m;
       const contributeurs = s.redacteur ? (s.contributeurs || []) : [m];
       stamped = { ...s, redacteur, contributeurs };
-      // Export PDF de cette révision, joint à l'archive (le serveur le range dans revisions/). Sans lui, l'envoi continue.
-      const extra = [];
-      try {
-        if (NS.Pdf && window.jspdf) extra.push({ name: 'revision.pdf', data: new Uint8Array(await (await NS.Pdf.build(stamped)).arrayBuffer()) });
-      } catch (err) { console.warn('[SIG4CEM] Export PDF impossible, envoi sans PDF :', err); }
-      blob = (await NS.Depot.buildArchive(stamped, extra)).blob;
+      blob = (await NS.Depot.buildArchive(stamped)).blob;
       headers = {
         'X-Signalement-Id': s.id,
         'X-Epoque': String(AMGT4CEM_Auth.epoqueLocale()), // numéro de remise à zéro connu de l'appareil (le serveur refuse un ancien numéro)
@@ -62,6 +57,11 @@ NS.Envoi = {
       await preparer();
       try {
         const r = await AMGT4CEM_Auth.call('/depot', { method: 'POST', headers, body: blob, raw: true });
+        // Le colis n'est qu'un conteneur : le rapport PDF (RAP_…) est fabriqué et déposé à part, maintenant que la référence existe.
+        // Sans réseau ou en cas d'échec, l'envoi reste réussi : le premier clic sur le bouton PDF fabrique et dépose le rapport.
+        try {
+          if (window.AMGT4CEM_RapportPdf) window.AMGT4CEM_RapportPdf.deposer(r.reference, stamped.version || 1).catch((err) => console.warn('[SIG4CEM] Rapport non déposé (il le sera au premier clic sur PDF) :', err));
+        } catch (err) { console.warn('[SIG4CEM] Rapport non déposé :', err); }
         return { ...r, redacteur: stamped.redacteur, contributeurs: stamped.contributeurs };
       } catch (err) {
         if (err.status === 401 && essai === 0) continue;

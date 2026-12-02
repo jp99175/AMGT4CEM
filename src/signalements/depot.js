@@ -79,7 +79,7 @@ NS.Depot = {
     return this.pieceFileName(s, index).replace(/\.jpg$/, '_ANNOT.png');
   },
 
-  /** Nom de l'archive de dépôt : FICH_<titre>_<AAAAMMJJ>_FR.zip. */
+  /** Nom (provisoire) du colis de transport : FICH_<titre>_<AAAAMMJJ>_FR.zip. Le colis est effacé par le serveur après contrôle. */
   depotFileName(s) {
     return `FICH_${this.shortRef(s.id)}-${this.type(s.type).court}_${s.dateObservation.replace(/-/g, '')}_FR.zip`;
   },
@@ -132,7 +132,7 @@ NS.Depot = {
   },
 
   /** Construit l'archive de dépôt d'un signalement (signalement.json + photos). */
-  async buildArchive(s, extra) {
+  async buildArchive(s) {
     const enc = new TextEncoder();
     const depot = this.buildDepot(s);
     const records = [];
@@ -154,7 +154,6 @@ NS.Depot = {
         entries.push({ name: depot.pieces[i].annotations.nom, data: new Uint8Array(await record.annot.arrayBuffer()) });
       }
     }
-    for (const e of extra || []) entries.push(e); // ex. revision.pdf (export de cette révision)
     return { blob: NS.Zip.build(entries), depot };
   },
 

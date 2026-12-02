@@ -13,7 +13,7 @@
  *   POST /auth/motdepasse     (jeton) { ancien, nouveau }                  -> { ok: true }
  *   GET  /signalements       (jeton)  -> { date, signalements:[…] } index lu par la carte
  *   GET  /signalements/AAAA-NNNN/couverture (jeton) photo de couverture (JPEG) pour le pop-up de la carte
- *   GET  /signalements/AAAA-NNNN/pdf?v=N   (jeton) rapport PDF de la version N (à défaut la dernière)
+ *   GET  /signalements/AAAA-NNNN/pdf?v=N   (jeton) rapport PDF RAP_… de la version N (à défaut la dernière) ; PUT …/pdf?v=N le dépose (version actuelle seulement)
  *   POST /signalements/AAAA-NNNN/supprimer (jeton ; rédacteur ou droit utilisateurs) retire l'entrée de l'index (archive conservée)
  *   GET  /sante               (jeton)                                      -> { ok: true, utilisateur }
  *   POST /depot               (jeton) corps ZIP ; X-Signalement-Id, X-Flux, X-Fichier
@@ -56,7 +56,7 @@
  *     bloc, jamais de réutilisation ; prochains numéros au départ : P 193, L 1, G 193.
  * Après chaque attribution, une copie lisible est écrite dans R2 : prive/referentiels/compteurs.json (consultation et
  * sauvegarde ; la référence reste le Durable Object).
- * Rangement R2 : <flux>/<année>/<référence>/depot.zip et recu.json (le rédacteur authentifié y est inscrit).
+ * Rangement R2 : voir « Arborescence R2 des entrées » plus bas (fiche.json, pieces/, rapports/, versions/, journal/, recu.json).
  *
  * Transition : tant qu'aucun intervenant n'a activé son compte, l'ancien code partagé (secret DEPOT_CODE, en-tête
  * X-Depot-Code) reste accepté pour /depot et /sante. Dès le premier compte activé, il ne sert plus.
@@ -166,7 +166,7 @@ function corsHeaders(request, env) {
   const headers = {
     'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, X-Depot-Code, X-Signalement-Id, X-Flux, X-Fichier, X-Epoque, Content-Type, If-Match, If-None-Match',
-    'Access-Control-Expose-Headers': 'ETag, X-Mep, X-Cadrage',
+    'Access-Control-Expose-Headers': 'ETag, X-Mep, X-Cadrage, X-Nom-Fichier',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -851,8 +851,10 @@ async function routeAdmin(request, env, url) {
 // ------------------------------------------------------------------ index des signalements (lecture par la carte)
 
 // Arborescence R2 des entrées : un dossier par formulaire (« signalement-demande »), avec son index JSON, puis un
-// sous-dossier par entrée : fiche.json (dernière version), depot.zip (archive de la dernière version), pieces/ (photos et
-// calques), revisions/ (un PDF par révision), historique/ (archives des versions précédentes), recu.json (réception).
+// sous-dossier par entrée : fiche.json (version courante), pieces/ (photos et calques, UNE seule copie), rapports/ (un PDF
+// RAP_… par version), versions/ (copies de la fiche aux versions précédentes), journal/ (statuts), recu.json (réception).
+// Décision du 02/12/2026 : le colis ZIP envoyé par l'appareil n'est qu'un conteneur de transport. Il est déposé dans
+// prive/entrees/_reception/, vidé, contrôlé, puis EFFACÉ ; s'il y a un problème, il est conservé.
 const FORMULAIRE = 'signalement-demande';
 const BASE = `prive/entrees/${FORMULAIRE}`;
 const INDEX_KEY = `${BASE}/index.json`;
@@ -1035,6 +1037,37 @@ function renommerPhotos(fichiers, sig, reference, ref, deposePar, recuLe) {
   return { zip: construireZip([...sortie].map(([name, data]) => ({ name, data }))), fichiers: sortie, sig: neuf };
 }
 
+// ---------------------------------------------------------------- nom du rapport PDF (convention TYPE_Titre_date_LANGUE, décidée le 02/12/2026)
+// RAP_<référence>-<type>-<LIEU>_<AAAAMMJJ>-v0-<NN>_FR.pdf : titre de 40 caractères au plus, date = date d'observation de la fiche,
+// version avec un tiret (pas de point), langue FR. Le lieu est le texte libre « précision du lieu » de la fiche, en majuscules.
+const TYPES_COURTS = { AVARIE: 'avarie', INFILTRATION: 'infiltration', DEMANDE_MODIF_RENOUV: 'modif', APPLICATION_AMIANTE: 'amiante' };
+
+function pourNom(texte) {
+  return String(texte || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function nomRapport(reference, fiche, version) {
+  const type = TYPES_COURTS[fiche.type] || pourNom(fiche.type).toLowerCase();
+  const lieu = pourNom(fiche.lieu).toUpperCase();
+  const titre = [reference, type, lieu].filter(Boolean).join('-').slice(0, 40).replace(/-+$/, '');
+  let date = String(fiche.dateObservation || '').replace(/-/g, '');
+  if (!/^\d{8}$/.test(date)) date = String(fiche.creeLe || '').slice(0, 10).replace(/-/g, '');
+  return `RAP_${titre}_${/^\d{8}$/.test(date) ? date : '00000000'}-v0-${String(version).padStart(2, '0')}_FR.pdf`;
+}
+
+/** Clé R2 du rapport d'une version (cherché par la fin du nom : le titre peut varier d'une version à l'autre). */
+async function trouverRapport(env, reference, version) {
+  const fin = `-v0-${String(version).padStart(2, '0')}_FR.pdf`;
+  let curseur;
+  do {
+    const page = await env.DEPOTS.list({ prefix: `${BASE}/${reference}/rapports/`, cursor: curseur });
+    const trouve = page.objects.find((o) => o.key.endsWith(fin));
+    if (trouve) return trouve.key;
+    curseur = page.truncated ? page.cursor : undefined;
+  } while (curseur);
+  return null;
+}
+
 /** Ce que la carte a besoin de savoir d'un signalement (jamais les pièces ni le détail). */
 function entreeIndex(sig, reference, recuLe, deposePar) {
   const loc = sig.localisation && Number.isFinite(sig.localisation.x) && Number.isFinite(sig.localisation.y) ? sig.localisation : null;
@@ -1139,9 +1172,22 @@ async function routeDepot(request, env, url) {
     await intervenantCourant(request, env);
     const ix = await env.DEPOTS.get(INDEX_KEY);
     if (ix && (await ix.json()).signalements.some((x) => x.reference === mArchive[1] && estSupprime(x))) throw new HttpError(410, 'Entrée supprimée.');
-    const o = await env.DEPOTS.get(`${BASE}/${mArchive[1]}/depot.zip`);
-    if (o) return { status: 200, raw: o.body, type: 'application/zip' };
-    throw new HttpError(404, 'Entrée inconnue.');
+    // Plus d'archive rangée : le colis est recomposé à la demande (fiche + photos + calques), pour rouvrir une entrée.
+    const f = await env.DEPOTS.get(`${BASE}/${mArchive[1]}/fiche.json`);
+    if (!f) throw new HttpError(404, 'Entrée inconnue.');
+    const brut = new Uint8Array(await f.arrayBuffer());
+    let fiche;
+    try { fiche = JSON.parse(new TextDecoder().decode(brut)); } catch (err) { throw new HttpError(500, 'Fiche illisible.'); }
+    const entrees = [{ name: 'signalement.json', data: brut }];
+    for (const p of Array.isArray(fiche.pieces) ? fiche.pieces : []) {
+      for (const nom of [p && p.nom, p && p.annotations && p.annotations.nom]) {
+        if (typeof nom !== 'string' || !/^[A-Za-z0-9._-]{1,150}$/.test(nom)) continue;
+        const o = await env.DEPOTS.get(`${BASE}/${mArchive[1]}/pieces/${nom}`);
+        if (!o) throw new HttpError(500, `Pièce « ${nom} » introuvable sur le serveur.`);
+        entrees.push({ name: nom, data: new Uint8Array(await o.arrayBuffer()) });
+      }
+    }
+    return { status: 200, raw: construireZip(entrees), type: 'application/zip' };
   }
   // Photo de couverture d'une entrée (pop-up de la carte) : la photo non annotée choisie comme couverture, sinon la première.
   const mCouv = /^\/signalements\/(\d{4}-\d{4})\/couverture$/.exec(url.pathname);
@@ -1289,9 +1335,10 @@ async function routeDepot(request, env, url) {
     }
     throw new HttpError(503, 'Index occupé, réessayez. Le changement est enregistré dans le journal.');
   }
-  // Rapport PDF d'une entrée : celui de la version demandée (`?v=N`), à défaut de la dernière (fabriqué à l'envoi, rangé dans revisions/).
+  // Rapport PDF d'une entrée (constat seul, sans statut). Un rapport par version, fabriqué UNE fois par un appareil (le serveur gratuit
+  // ne sait pas faire un PDF avec photos) puis rangé ici : GET le lit (404 s'il n'existe pas encore), PUT le dépose.
   const mPdf = /^\/signalements\/(\d{4}-\d{4})\/pdf$/.exec(url.pathname);
-  if (request.method === 'GET' && mPdf) {
+  if ((request.method === 'GET' || request.method === 'PUT') && mPdf) {
     await intervenantCourant(request, env);
     const ix = await env.DEPOTS.get(INDEX_KEY);
     const entree = ix ? (await ix.json()).signalements.find((x) => x.reference === mPdf[1]) : null;
@@ -1299,10 +1346,27 @@ async function routeDepot(request, env, url) {
     if (estSupprime(entree)) throw new HttpError(410, 'Entrée supprimée.');
     const demandee = Number(url.searchParams.get('v'));
     const version = Number.isInteger(demandee) && demandee >= 1 && demandee <= 999 ? demandee : entree.version;
-    const nn = String(version).padStart(2, '0');
-    const o = await env.DEPOTS.get(`${BASE}/${mPdf[1]}/revisions/v0.${nn}.pdf`);
-    if (!o) throw new HttpError(404, 'Pas de rapport PDF pour cette version.');
-    return { status: 200, raw: o.body, type: 'application/pdf', headers: { 'Cache-Control': 'private, max-age=300', 'Content-Disposition': `inline; filename="FICH_${mPdf[1]}-v0-${nn}_FR.pdf"` } };
+    if (request.method === 'GET') {
+      const cle = await trouverRapport(env, mPdf[1], version);
+      const o = cle ? await env.DEPOTS.get(cle) : null;
+      if (!o) throw new HttpError(404, 'Pas de rapport PDF pour cette version.');
+      const nom = cle.split('/').pop();
+      return { status: 200, raw: o.body, type: 'application/pdf', headers: { 'Cache-Control': 'private, max-age=300', 'Content-Disposition': `inline; filename="${nom}"`, 'X-Nom-Fichier': nom } };
+    }
+    if (version !== entree.version) throw new HttpError(409, `Seul le rapport de la version actuelle (v0.${String(entree.version).padStart(2, '0')}) peut être déposé.`);
+    const pdf = await request.arrayBuffer();
+    if (pdf.byteLength > 15 * 1024 * 1024) throw new HttpError(413, 'Rapport trop volumineux (15 Mo au plus).');
+    const tete = new Uint8Array(pdf.slice(0, 4));
+    if (!(tete[0] === 0x25 && tete[1] === 0x50 && tete[2] === 0x44 && tete[3] === 0x46)) throw new HttpError(400, "Ce n'est pas un fichier PDF.");
+    const f = await env.DEPOTS.get(`${BASE}/${mPdf[1]}/fiche.json`);
+    if (!f) throw new HttpError(404, 'Fiche introuvable.');
+    let fiche;
+    try { fiche = await f.json(); } catch (err) { throw new HttpError(500, 'Fiche illisible.'); }
+    const nom = nomRapport(mPdf[1], fiche, version);
+    const ancien = await trouverRapport(env, mPdf[1], version);
+    await env.DEPOTS.put(`${BASE}/${mPdf[1]}/rapports/${nom}`, pdf, { httpMetadata: { contentType: 'application/pdf' } });
+    if (ancien && ancien !== `${BASE}/${mPdf[1]}/rapports/${nom}`) await env.DEPOTS.delete(ancien);
+    return { status: 200, body: { ok: true, nom } };
   }
   const mSup = /^\/signalements\/(\d{4}-\d{4})\/supprimer$/.exec(url.pathname);
   if (request.method === 'POST' && mSup) {
@@ -1359,7 +1423,8 @@ async function routeDepot(request, env, url) {
   let sigEnvoye = null;
   try { const brut = fichiersEnvoyes.get('signalement.json'); sigEnvoye = brut ? JSON.parse(new TextDecoder().decode(brut)) : null; } catch (err) { sigEnvoye = null; }
   const { ref: refIntervenants } = await chargerRef(env);
-  if (sigEnvoye) verifierAuteurs(sigEnvoye, refIntervenants, deposePar);
+  if (!sigEnvoye) throw new HttpError(400, 'Archive sans signalement.json.');
+  verifierAuteurs(sigEnvoye, refIntervenants, deposePar);
 
   // Série « commun » tant que les deux flux partagent le même dossier R2 (séparation à l'étape des fiches).
   const { reference, deja } = await compteur(env, { action: 'reference', flux: 'commun', id, annee: anneeBruxelles() });
@@ -1367,27 +1432,24 @@ async function routeDepot(request, env, url) {
   const dossier = `${BASE}/${reference}`;
   const recuLe = new Date().toISOString();
   const fichier = (request.headers.get('X-Fichier') || '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120);
-  // Noms définitifs des photos : l'archive rangée (depot.zip) et le déballage portent les mêmes noms que fiche.json.
-  const renomme = sigEnvoye ? renommerPhotos(fichiersEnvoyes, sigEnvoye, reference, refIntervenants, deposePar, recuLe) : null;
-  const corps = renomme ? renomme.zip : new Uint8Array(body);
-  const entree = await entreeDepuisArchive(corps.buffer.slice(corps.byteOffset, corps.byteOffset + corps.byteLength), reference, recuLe, deposePar);
+  // Noms définitifs des photos et des calques : fiche.json et pieces/ portent les mêmes noms.
+  const renomme = renommerPhotos(fichiersEnvoyes, sigEnvoye, reference, refIntervenants, deposePar, recuLe);
+  const entree = entreeIndex(renomme.sig, reference, recuLe, deposePar);
 
   // Révision d'une entrée déjà reçue : même identifiant, version plus récente. Une version plus ancienne que celle du
-  // serveur est refusée (quelqu'un d'autre a révisé entre-temps) ; l'ancienne version est gardée dans historique/.
+  // serveur est refusée (quelqu'un d'autre a révisé entre-temps) ; la fiche de l'ancienne version est gardée dans versions/.
   let precedent = null;
   if (deja) {
     const idx = await env.DEPOTS.get(INDEX_KEY);
     precedent = idx ? (await idx.json()).signalements.find((x) => x.reference === reference) || null : null;
     if (precedent && estSupprime(precedent)) throw new HttpError(410, 'Cette entrée a été supprimée du système : elle ne peut plus être envoyée.');
-    if (precedent && entree && entree.version < precedent.version) {
+    if (precedent && entree.version < precedent.version) {
       throw new HttpError(409, `Une version plus récente (v0.${String(precedent.version).padStart(2, '0')}) existe déjà sur le serveur : rouvrez l'entrée pour partir de celle-ci.`);
     }
-    if (precedent && entree && entree.version > precedent.version) {
-      const ancien = await env.DEPOTS.get(`${dossier}/depot.zip`);
-      if (ancien) {
-        const tag = String(precedent.recuLe || 'sans-date').replace(/[^0-9TZ]/g, '');
-        await env.DEPOTS.put(`${dossier}/historique/v${String(precedent.version).padStart(3, '0')}_${tag}.zip`, ancien.body, { httpMetadata: { contentType: 'application/zip' } });
-      }
+    if (precedent && entree.version > precedent.version) {
+      // Version précédente : seule la fiche est gardée (petit fichier) ; les photos ne sont jamais recopiées.
+      const ancienne = await env.DEPOTS.get(`${dossier}/fiche.json`);
+      if (ancienne) await env.DEPOTS.put(`${dossier}/versions/v0-${String(precedent.version).padStart(2, '0')}.json`, ancienne.body, { httpMetadata: { contentType: 'application/json' } });
     }
   }
   let revisions = [];
@@ -1395,31 +1457,40 @@ async function routeDepot(request, env, url) {
     const r0 = await env.DEPOTS.get(`${dossier}/recu.json`);
     if (r0) { try { revisions = (await r0.json()).revisions || []; } catch (err) { revisions = []; } }
   }
-  if (entree && !revisions.some((r) => r.version === entree.version)) revisions.push({ version: entree.version, recuLe, deposePar });
-  // Écriture à chaque envoi (même si deja) : une écriture ratée au premier essai se rattrape au suivant.
-  await env.DEPOTS.put(`${dossier}/depot.zip`, corps, { httpMetadata: { contentType: 'application/zip' } });
-  await env.DEPOTS.put(
-    `${dossier}/recu.json`,
-    JSON.stringify({ reference, id, flux, fichier, taille: body.byteLength, recuLe, deposePar, revisions }, null, 2),
-    { httpMetadata: { contentType: 'application/json' } },
-  );
-  // Déballage pour la consultation : fiche.json, pieces/ (photos et calques, mêmes noms que dans l'archive) et revisions/ (PDF de cette
-  // version). Un échec ici ne perd pas le dépôt : l'archive complète est déjà rangée.
+  if (!revisions.some((r) => r.version === entree.version)) revisions.push({ version: entree.version, recuLe, deposePar });
+  // Boîte de réception : le colis (déjà renommé) est posé sur le serveur AVANT tout rangement (et après les refus ci-dessus).
+  // Il n'est effacé qu'une fois tout rangé et contrôlé.
+  const cleColis = `prive/entrees/_reception/${id}.zip`;
+  await env.DEPOTS.put(cleColis, renomme.zip, { httpMetadata: { contentType: 'application/zip' } });
+  // Rangement : chaque pièce à sa place, une seule fois. Tout ce qui est écrit est noté pour le contrôle qui suit.
+  const attendus = [];
+  const ranger = async (cle, octets, type) => {
+    await env.DEPOTS.put(cle, octets, { httpMetadata: { contentType: type } });
+    attendus.push({ cle, taille: octets.byteLength });
+  };
   try {
-    const fichiers = renomme ? renomme.fichiers : fichiersEnvoyes;
-    const types = { json: 'application/json', pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
-    for (const [nom, octets] of fichiers) {
+    const types = { json: 'application/json', jpg: 'image/jpeg', png: 'image/png' };
+    for (const [nom, octets] of renomme.fichiers) {
       if (!/^[A-Za-z0-9._-]{1,150}$/.test(nom)) continue;
       const ext = (nom.split('.').pop() || '').toLowerCase();
-      let cle = null;
-      if (nom === 'signalement.json') cle = `${dossier}/fiche.json`;
-      else if (nom === 'revision.pdf') cle = entree ? `${dossier}/revisions/v0.${String(entree.version).padStart(2, '0')}.pdf` : null;
-      else if (ext === 'jpg' || ext === 'png') cle = `${dossier}/pieces/${nom}`;
-      if (cle) await env.DEPOTS.put(cle, octets, { httpMetadata: { contentType: types[ext] || 'application/octet-stream' } });
+      if (nom === 'signalement.json') await ranger(`${dossier}/fiche.json`, octets, types.json);
+      else if (ext === 'jpg' || ext === 'png') await ranger(`${dossier}/pieces/${nom}`, octets, types[ext]);
+      // revision.pdf (anciens appareils) est ignoré : le rapport est déposé à part, une fois la référence connue (PUT …/pdf).
     }
-  } catch (err) { console.error('déballage', err); }
-  // Index lu par la carte. Un échec ici ne doit pas perdre le dépôt.
-  try { if (entree) await majIndex(env, [entree]); } catch (err) { console.error('index', err); }
+    await ranger(`${dossier}/recu.json`, new TextEncoder().encode(JSON.stringify({ reference, id, flux, fichier, taille: body.byteLength, recuLe, deposePar, revisions }, null, 2)), types.json);
+    // Contrôle : chaque pièce attendue est présente, avec la taille attendue.
+    for (const a of attendus) {
+      const h = await env.DEPOTS.head(a.cle);
+      if (!h || h.size !== a.taille) throw new Error(`pièce manquante ou incomplète : ${a.cle.slice(dossier.length + 1)}`);
+    }
+    await majIndex(env, [entree]); // index lu par la carte
+  } catch (err) {
+    console.error('rangement', err);
+    // Le colis reste dans la boîte de réception : rien n'est perdu, l'appareil peut renvoyer (même identifiant, même référence).
+    throw new HttpError(500, `Rangement incomplet, le colis est conservé sur le serveur : renvoyez la fiche (${err.message || 'erreur inconnue'}).`);
+  }
+  // Tout est rangé et contrôlé : le colis a fini son travail.
+  try { await env.DEPOTS.delete(cleColis); } catch (err) { console.error('colis non effacé', err); }
   return { status: 200, body: { reference, deja, recuLe } };
 }
 

@@ -1,16 +1,15 @@
 /**
  * Rapport PDF d'une entrée (signalement / demande), mise en page « maquette V3 » de Jph (01.12.2026) :
- * en-tête (logo, organisme, référence, version), titre et statut, bloc d'informations, puis rubriques
- * 01 Localisation (extrait du fond UrbIS gris), 02 Description, 03 Relevé photographique, 04 Historique ; pied de page.
+ * en-tête (logo, organisme, référence, version), titre, bloc d'informations, puis rubriques
+ * 01 Localisation (extrait du fond UrbIS gris), 02 Description, 03 Relevé photographique ; pied de page.
+ * Décision du 02.12.2026 : le rapport est le CONSTAT seul. Le statut de traitement et l'historique n'y figurent pas (ils
+ * restent dans l'application) : le rapport ne dépend que de la version de la fiche.
  *
  * Photos : ENTIÈRES (jamais rognées), même largeur pour toutes (100 mm) à gauche, légende et commentaire à droite.
  * Une photo et son commentaire ne sont jamais coupés entre deux pages ; seule une photo plus haute qu'une page est réduite.
  *
- * Deux usages, une seule mise en page :
- *  - NS.Pdf.build(entrée locale) -> Blob : copie figée jointe à chaque envoi (le serveur la range dans revisions/).
- *    Le statut et l'historique, tenus par le serveur, n'y sont que s'ils sont connus de l'appareil.
- *  - NS.Pdf.rapport(référence) -> Blob : rapport à jour, fabriqué au clic sur le bouton PDF (src/rapportPdf.js),
- *    à partir de la fiche, du journal et des photos lus sur le serveur.
+ * NS.Pdf.rapport(référence) -> Blob : rapport d'une entrée envoyée, fabriqué sur l'appareil à partir de la fiche et des photos
+ * lues sur le serveur (src/rapportPdf.js le dépose ensuite sur le serveur, qui le range sous son nom RAP_…).
  * Bibliothèque : vendor/jspdf (jsPDF, licence MIT), polices standard (codage WinAnsi).
  */
 (function () {
@@ -202,9 +201,9 @@ async function extraitCarte(x, y) {
 // ------------------------------------------------------------------ mise en page
 
 /**
- * d = { reference, version, modifieLe, creeLe, redacteur, redacteurTri, titre, typeFr, domaineFr, natureFr, statutFr,
+ * d = { reference, version, modifieLe, creeLe, redacteur, redacteurTri, titre, typeFr, domaineFr, natureFr,
  *       dateObservation, demandeur, referenceDemandeur, lieu, x, y, description,
- *       photos: [{ commentaire, image: async () => ({data, w, h}) | null }], journal: [...] | null, statutFr: fn(code) }
+ *       photos: [{ commentaire, image: async () => ({data, w, h}) | null }], }
  */
 async function dessiner(d) {
   const { jsPDF } = window.jspdf;
@@ -242,17 +241,13 @@ async function dessiner(d) {
   doc.line(M, y, W - M, y);
   y += 10;
 
-  // --- Titre, type – domaine, statut
+  // --- Titre, type – domaine
   police(20, true, ENCRE);
   const titre = lignes(d.titre || d.typeFr || 'Entrée', TW);
   for (const l of titre) { ecrire(l, M, y); y += 8; }
   y -= 2;
   police(10, false, GRIS);
   ecrire([d.typeFr, d.domaineFr].filter(Boolean).join(' – '), M, y + 1.5);
-  if (d.statutLibelle) {
-    police(11.5, true, BLEU);
-    ecrire(d.statutLibelle, W - M, y + 1.5, { align: 'right' });
-  }
   y += 6;
 
   // --- Bloc d'informations (deux colonnes)
@@ -372,49 +367,6 @@ async function dessiner(d) {
     y += Math.max(h, ty - y) + 6;
   }
 
-  // 04 Historique
-  rubrique('04', 'Historique', 16);
-  if (!d.journal) {
-    paragraphe("Non disponible dans cette copie, enregistrée à l'envoi. Le rapport à jour s'obtient avec le bouton PDF de l'application.", 9, GRIS);
-  } else {
-    const C1 = M + 2, C2 = M + 62, C3 = M + 102;
-    police(8.5, true, GRIS);
-    ecrire('Date / heure', C1, y);
-    ecrire('Auteur', C2, y);
-    ecrire('Événement', C3, y);
-    y += 2.5;
-    doc.setDrawColor(...FILET);
-    doc.setLineWidth(0.25);
-    doc.line(M, y, W - M, y);
-    y += 5.5;
-    if (!d.journal.length) { paragraphe('Aucun événement enregistré.', 9, GRIS); }
-    for (const ev of d.journal) {
-      police(9, false, ENCRE);
-      const com = ev.commentaire ? lignes(`« ${ev.commentaire} »`, W - M - C3) : [];
-      place(6 + com.length * 4.2);
-      ecrire(jourHeure(ev.date), C1, y);
-      ecrire(ev.auteurTri || ev.auteurNom || ev.auteur || '', C2, y);
-      if (ev.de || ev.vers) {
-        const de = d.statutFr(ev.de), vers = d.statutFr(ev.vers) + (ev.motif ? ` (${d.motifFr(ev.motif)})` : '');
-        ecrire(de, C3, y);
-        const xa = C3 + doc.getTextWidth(txt(de)) + 1.5;
-        // Flèche dessinée (le caractère « → » n'existe pas dans les polices standard du PDF).
-        doc.setDrawColor(...ENCRE);
-        doc.setLineWidth(0.3);
-        doc.line(xa, y - 1.1, xa + 4, y - 1.1);
-        doc.line(xa + 4, y - 1.1, xa + 2.8, y - 2.1);
-        doc.line(xa + 4, y - 1.1, xa + 2.8, y - 0.1);
-        ecrire(vers, xa + 5.5, y);
-      } else {
-        ecrire(ev.type || 'Événement', C3, y);
-      }
-      y += 4.6;
-      police(8.5, false, GRIS);
-      for (const l of com) { ecrire(l, C3, y); y += 4; }
-      y += 1.4;
-    }
-  }
-
   // --- Pied de page (toutes les pages)
   const n = doc.getNumberOfPages();
   const pied = [d.reference || 'Référence attribuée à la réception', `${versionTexte(d.version)}${d.modifieLe ? ` du ${jour(d.modifieLe)}` : ''}`, d.creeLe || d.dateObservation ? `Création : ${jour(d.creeLe || d.dateObservation)}` : ''].filter(Boolean).join(' | ');
@@ -456,63 +408,17 @@ function commun(f, v) {
     typeFr: type.fr || f.type || '',
     domaineFr: lib.fr('domaines', f.domaine),
     natureFr: lib.fr('natures', f.nature || type.nature),
-    statutFr: (c) => lib.fr('statuts', c),
-    motifFr: (c) => lib.fr('motifsCloture', c),
     _lib: lib,
   };
 }
 
 NS.Pdf = {
-  /** Copie figée jointe à l'envoi, depuis l'entrée de l'appareil. */
-  async build(s) {
-    const v = await vocabulaire();
-    const c = commun(s, v);
-    const statut = (s.traitement && s.traitement.statut) || s._statutTraitement || (s.reference ? null : 'NOUVEAU');
-    let session = null;
-    try { session = typeof AMGT4CEM_Auth !== 'undefined' ? AMGT4CEM_Auth.session() : null; } catch (err) { session = null; }
-    const moi = session && session.utilisateur;
-    const redacteurNom = s.redacteurNom || (moi && s.redacteur === moi.matricule ? `${moi.prenom || ''} ${moi.nom || ''}`.trim() : '') || s.redacteur || '';
-    const loc = s.localisation || {};
-    return dessiner({
-      ...c,
-      reference: s.reference || null,
-      version: s.version || 1,
-      modifieLe: s.modifieLe || new Date().toISOString(),
-      creeLe: s.creeLe || '',
-      redacteur: redacteurNom,
-      redacteurTri: s.redacteurTri || '',
-      statutLibelle: statut ? c.statutFr(statut) : '',
-      dateObservation: s.dateObservation || '',
-      demandeur: s.demandeur || (s.provenance && s.provenance.demandeur) || '',
-      referenceDemandeur: s.referenceDemandeur || (s.provenance && s.provenance.referenceDemandeur) || '',
-      lieu: s.lieu || '',
-      x: s.x != null ? s.x : loc.x, y: s.y != null ? s.y : loc.y,
-      description: s.description || '',
-      photos: (s.pieces || []).map((meta) => ({
-        commentaire: meta.commentaire || '',
-        image: async () => {
-          const r = await AMGT4CEM_Annotate.Store.get(meta.id);
-          if (!r) return null;
-          return { ...(await photoComposee(r.blob, r.mep || null, r.annot || null)), annotee: !!r.annot };
-        },
-      })),
-      journal: null,
-    });
-  },
-
-  /** Rapport à jour, depuis le serveur (fiche, journal, photos). Connexion requise. */
+  /** Rapport d'une entrée envoyée, depuis le serveur (fiche et photos). Connexion requise. */
   async rapport(reference) {
     const appel = (suite, blob) => AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(reference)}/${suite}`, blob ? { blob: true } : undefined);
-    const [f, journal, v] = await Promise.all([
-      appel('fiche'),
-      appel('journal').then((r) => r.evenements || []).catch(() => null),
-      vocabulaire(),
-    ]);
+    const [f, v] = await Promise.all([appel('fiche'), vocabulaire()]);
     const c = commun(f, v);
     const p = f.provenance || {};
-    const dernier = journal && journal.length ? journal[journal.length - 1] : null;
-    const statut = dernier ? dernier.vers : 'NOUVEAU';
-    const motif = dernier && dernier.vers === 'CLOTURE' && dernier.motif ? ` (${c.motifFr(dernier.motif)})` : '';
     return dessiner({
       ...c,
       reference,
@@ -521,7 +427,6 @@ NS.Pdf = {
       creeLe: f.creeLe || '',
       redacteur: f.redacteurNom || f.redacteur || '',
       redacteurTri: f.redacteurTri || '',
-      statutLibelle: c.statutFr(statut) + motif,
       dateObservation: f.dateObservation || '',
       demandeur: p.demandeur || '',
       referenceDemandeur: p.referenceDemandeur || '',
@@ -541,7 +446,6 @@ NS.Pdf = {
           return photoComposee(photo, piece.mep || null, calque);
         },
       })),
-      journal: journal ? journal.map((ev) => ev) : null,
     });
   },
 };
