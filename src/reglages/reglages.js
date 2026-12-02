@@ -43,6 +43,21 @@ const h = (tag, attrs, ...kids) => {
 
 const LIBELLES_DROITS = { utilisateurs: 'utilisateurs', attributs: 'attributs', plans: 'plans', vocabulaire: 'vocabulaire' };
 
+/** « Droits : utilisateurs, attributs » ou « Aucun droit particulier ». */
+function texteDroits(s) {
+  const droits = s ? AMGT4CEM_Auth.DROITS.filter((d) => AMGT4CEM_Auth.aDroit(d, s)).map((d) => LIBELLES_DROITS[d]) : [];
+  return droits.length ? `Droits : ${droits.join(', ')}` : 'Aucun droit particulier';
+}
+
+/** Icône du titre de chaque bloc (registre ; « reglages » = dessin de l'onglet Réglages). En attendant les dessins de Jph. */
+const ICONES_BLOCS = { appareil: 'enregistrerLocal', services: 'reglages', utilisateurs: 'personnes', 'admin-temporaire': 'horloge' };
+function iconeBloc(id) {
+  const nom = ICONES_BLOCS[id];
+  if (!nom) return '';
+  if (nom === 'reglages') return `<span class="amgt-cadre__masque" style="width:16px;height:22px;-webkit-mask-image:url('./src/nav/icone-reglages.svg');mask-image:url('./src/nav/icone-reglages.svg')"></span>`;
+  return window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg(nom) : '';
+}
+
 const Reglages = {
   _blocs: [],
 
@@ -185,7 +200,8 @@ Reglages.register({
   titre: 'Mon appareil',
   droit: null,
   lignes: (s) => [
-    { texte: `Connecté : ${AMGT4CEM_Auth.label(s)}`, aide: 'Pour vous déconnecter, touchez l\'icône du compte en haut à droite.' },
+    // Les droits du compte (avant : sous-titre de l'en-tête) sont l'aide de cette ligne (charte du 02.12.2026).
+    { texte: `Connecté : ${AMGT4CEM_Auth.label(s)}`, aide: texteDroits(s) },
     {
       texte: 'Cartes hors ligne',
       aide: 'Garder sur cet appareil le fond de plan autour des tunnels et des stations choisis, pour consulter la carte sans réseau.',
@@ -274,16 +290,22 @@ function corpsLigne(l) {
   return h('span', { class: 'rgl-row__body' }, nom, l.aide ? h('span', { class: 'rgl-row__aide', text: l.aide }) : null);
 }
 
+function chevron() {
+  const c = h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true' });
+  c.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›';
+  return c;
+}
+
 function ligne(l) {
   if (l.champ) return ligneChamp(l);
   const corps = corpsLigne(l);
   if (l.desactive) {
     // Partie du menu réservée à un droit que le compte n'a pas : grisée, sans action.
-    return h('div', { class: 'rgl-row rgl-row--off', 'aria-disabled': 'true', title: l.desactive }, corps, h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true', text: '›' }));
+    return h('div', { class: 'rgl-row rgl-row--off', 'aria-disabled': 'true', title: l.desactive }, corps, chevron());
   }
   if (l.href || l.onClick || l.ecran) {
     const el = h(l.href ? 'a' : 'button', l.href ? { class: 'rgl-row rgl-row--action', href: l.href } : { class: 'rgl-row rgl-row--action', type: 'button' },
-      corps, h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true', text: '›' }));
+      corps, chevron());
     if (l.onClick) el.addEventListener('click', l.onClick);
     if (l.ecran) el.addEventListener('click', () => ouvrir(l.ecran));
     return el;
@@ -294,7 +316,11 @@ function ligne(l) {
 function bloc(b, s) {
   const lignes = b.lignes(s) || [];
   if (!lignes.length) return null;
-  return h('section', { class: 'rgl-bloc', 'aria-label': b.titre }, h('h2', { class: 'rgl-bloc__titre', text: b.titre }), ...lignes.map(ligne));
+  // Cadre de la charte : titre gras avec icône bleu pétrole.
+  const titre = h('h2', { class: 'rgl-bloc__titre' });
+  titre.innerHTML = `<span class="amgt-cadre__ic" aria-hidden="true">${iconeBloc(b.id)}</span>`;
+  titre.append(h('span', { text: b.titre }));
+  return h('section', { class: 'rgl-bloc', 'aria-label': b.titre }, titre, ...lignes.map(ligne));
 }
 
 // La page a deux vues : la liste des blocs (`principal`) et un sous-écran (`sous`) à la fois.
@@ -304,16 +330,45 @@ root.append(principal, sous);
 const conteneurs = new Map(); // sous-écrans persistants
 let ecranOuvert = null;
 
+/** Bandeau de la charte (src/bandeau.js) : « Réglages » au premier écran, « Réglages › écran » ensuite. */
+function bandeau(ecran, droite) {
+  return AMGT4CEM_Bandeau.creer({
+    onglet: 'reglages',
+    racine: { nom: 'Réglages', aller: () => quitterEcran() },
+    actuel: ecran ? ecran.titre : null,
+    droite: droite || null,
+  });
+}
+
+/** Quitter le sous-écran (bandeau, touche « retour ») : confirmation si des modifications ne sont pas enregistrées. */
+function quitterEcran() {
+  if (!ecranOuvert) return true;
+  if (typeof ecranOuvert.modifs === 'function' && ecranOuvert.modifs() && !window.confirm('Quitter cet écran ? Les modifications non enregistrées seront perdues.')) return false;
+  fermer();
+  return true;
+}
+
+// Touche « retour » du téléphone (geste de retour de l'iPad) : un sous-écran a son entrée d'historique ; retour = premier écran.
+window.addEventListener('popstate', () => {
+  if (!ecranOuvert || (history.state && history.state.amgtReglages)) return;
+  if (niveau3) { // troisième niveau : retour au sous-écran, qui garde son entrée d'historique
+    history.pushState({ amgtReglages: ecranOuvert.id }, '');
+    niveau3.retour();
+    return;
+  }
+  if (!quitterEcran()) history.pushState({ amgtReglages: ecranOuvert.id }, ''); // on reste sur l'écran
+});
+
 async function ouvrir(ecran) {
+  if (!(history.state && history.state.amgtReglages)) history.pushState({ amgtReglages: ecran.id }, '');
+  else history.replaceState({ amgtReglages: ecran.id }, '');
   ecranOuvert = ecran;
-  const retour = h('button', { type: 'button', class: 'rgl-retour', text: '‹ Réglages' });
-  retour.addEventListener('click', fermer);
   let conteneur = ecran.persistant ? conteneurs.get(ecran.id) : null;
   if (!conteneur) {
     conteneur = h('div', { class: `rgl-ecran rgl-ecran--${ecran.id}` });
     if (ecran.persistant) conteneurs.set(ecran.id, conteneur);
   }
-  sous.replaceChildren(retour, h('h1', { class: 'rgl-ecran__titre', text: ecran.titre }), conteneur);
+  sous.replaceChildren(bandeau(ecran), conteneur);
   principal.hidden = true;
   sous.hidden = false;
   window.scrollTo(0, 0);
@@ -322,6 +377,8 @@ async function ouvrir(ecran) {
 
 function fermer() {
   ecranOuvert = null;
+  niveau3 = null;
+  if (history.state && history.state.amgtReglages) history.back(); // l'entrée d'historique du sous-écran disparaît
   sous.hidden = true;
   sous.replaceChildren();
   principal.hidden = false;
@@ -329,13 +386,25 @@ function fermer() {
 }
 /** Clic sur l'onglet Réglages du bandeau : retour à la liste principale (avec confirmation si des modifications ne sont pas enregistrées). */
 window.AMGT4CEM_PageRacine = () => {
-  if (ecranOuvert) {
-    if (typeof ecranOuvert.modifs === 'function' && ecranOuvert.modifs() && !window.confirm('Quitter cet écran ? Les modifications non enregistrées seront perdues.')) return;
-    fermer();
-  } else window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (ecranOuvert) quitterEcran();
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 Reglages.ouvrir = ouvrir;
 Reglages.fermer = fermer;
+/**
+ * Troisième niveau dans un sous-écran (ex. « Réglages › Adaptations de plans › Intégrer au shapefile ») : le bandeau montre
+ * la chaîne ; `retour()` ramène au sous-écran (et doit appeler `Reglages.chaine(null)`). `null` : bandeau du sous-écran.
+ */
+let niveau3 = null; // troisième niveau en cours (Reglages.chaine)
+Reglages.chaine = (niveau) => {
+  niveau3 = niveau || null;
+  if (!ecranOuvert || !sous.firstChild) return;
+  const ecran = ecranOuvert;
+  const nouveau = niveau
+    ? AMGT4CEM_Bandeau.creer({ onglet: 'reglages', racine: { nom: 'Réglages', aller: () => quitterEcran() }, chemin: [{ nom: ecran.titre, aller: niveau.retour }], actuel: niveau.nom })
+    : bandeau(ecran);
+  sous.firstChild.replaceWith(nouveau);
+};
 
 let compte = null; // icône de compte, créée une seule fois (elle se met à jour seule)
 
@@ -345,16 +414,16 @@ function render() {
   if (!s && ecranOuvert) fermer(); // déconnexion : retour à la page principale
   if (ecranOuvert) return; // ne pas défaire un sous-écran en cours de saisie
   principal.textContent = '';
-  const droits = s ? AMGT4CEM_Auth.DROITS.filter((d) => AMGT4CEM_Auth.aDroit(d, s)).map((d) => LIBELLES_DROITS[d]) : [];
-  const sousTitre = !s ? 'Connexion requise' : (droits.length ? `Droits : ${droits.join(', ')}` : 'Aucun droit particulier');
-  principal.append(h('header', { class: 'rgl-head' },
-    h('div', { class: 'rgl-head__titres' }, h('h1', { text: 'Réglages' }), h('p', { text: sousTitre })),
-    compte));
+  principal.append(bandeau(null, compte)); // « Réglages », icône de compte à droite
 
   if (!s) {
     const b = h('button', { type: 'button', class: 'rgl-btn rgl-btn--primary', text: 'Se connecter' });
     b.addEventListener('click', demander);
-    principal.append(h('p', { class: 'rgl-note', text: 'Les réglages sont réservés aux agents identifiés.' }), b);
+    const titre = h('h2', { class: 'rgl-bloc__titre' });
+    titre.innerHTML = `<span class="amgt-cadre__ic" aria-hidden="true">${window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('personnes') : ''}</span>`;
+    titre.append(h('span', { text: 'Connexion' }));
+    principal.append(h('section', { class: 'rgl-bloc' }, titre,
+      h('div', { class: 'rgl-bloc__corps' }, h('p', { class: 'rgl-note', text: 'Les réglages sont réservés aux agents identifiés.' }), b)));
     return;
   }
   for (const b of Reglages.visibles(s)) {

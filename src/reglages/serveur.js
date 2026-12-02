@@ -117,7 +117,7 @@ function monterPlans(conteneur) {
     h('span', { class: 'rgl-row__body' },
       h('span', { class: 'rgl-row__text', text: 'Intégrer au shapefile' }),
       h('span', { class: 'rgl-row__aide', text: 'Ajouter au shapefile les zones dessinées, ou en retirer des objets.' })),
-    h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true', text: '›' }));
+    (() => { const c = h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true' }); c.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›'; return c; })());
   integration.addEventListener('click', async () => {
     if (!window.AMGT4CEM_IntegrationZones) return;
     window.scrollTo(0, 0);

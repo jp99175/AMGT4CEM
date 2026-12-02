@@ -133,12 +133,19 @@ const ETATS_FILTRE = [
 async function monter(conteneur, opts = {}) {
   const etatEcran = { modifs: () => false };
   conteneur.textContent = '';
-  const retour = h('button', { type: 'button', class: 'rgl-retour', text: '‹ Adaptations de plans' });
-  retour.addEventListener('click', () => {
-    if (etatEcran.modifs() && !window.confirm('Quitter cet écran ? Les déplacements non appliqués seront perdus.')) return;
-    if (opts.retour) opts.retour();
-  });
-  conteneur.append(retour, h('h2', { class: 'rgl-ecran__titre rgl-iz__titre', text: 'Intégrer au shapefile' }), h('p', { class: 'rgl-note', text: 'Chargement…' }));
+  // Troisième niveau : « Réglages › Adaptations de plans › Intégrer au shapefile » dans le bandeau (charte du 02.12.2026).
+  const R = window.AMGT4CEM_Reglages;
+  if (R && R.chaine) {
+    R.chaine({
+      nom: 'Intégrer au shapefile',
+      retour: () => {
+        if (etatEcran.modifs() && !window.confirm('Quitter cet écran ? Les déplacements non appliqués seront perdus.')) return;
+        R.chaine(null);
+        if (opts.retour) opts.retour();
+      },
+    });
+  }
+  conteneur.append(h('p', { class: 'rgl-note', text: 'Chargement…' }));
 
   let zones, shp, vocab, idsShp;
   try {

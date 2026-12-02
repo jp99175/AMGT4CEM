@@ -1,7 +1,7 @@
 /* Page « Réglages » (src/reglages/reglages.js) : colonne unique, pensée pour le téléphone. */
 html[data-app="reglages"] body {
-  background: #f4f6f8;
-  color: #1f2933;
+  background: var(--amgt-fond, #f2f4f6); /* charte commune (src/charte.css), 02.12.2026 */
+  color: var(--amgt-texte, #2b3238);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -20,23 +20,33 @@ html[data-app="reglages"] body {
 }
 .rgl-head__titres { flex: 1; min-width: 0; }
 .rgl-head h1 { margin: 0; font-size: 24px; }
-.rgl-head p { margin: 2px 0 0; color: #52606d; font-size: 14px; }
+.rgl-head p { margin: 2px 0 0; color: var(--amgt-second); font-size: 14px; }
 
+/* Bandeau de la charte en tête de chaque écran, collé aux bords de la colonne. */
+#reglages-root .amgt-bandeau { margin: -16px -16px 12px; }
+#reglages-root .amgt-bandeau .amgt-nav-account { width: 40px; height: 40px; border-color: #fff; }
+
+/* Blocs = cadres de la charte : fond blanc, trait gris clair, coins de 8 px, titre gras avec icône bleu pétrole. */
 .rgl-bloc {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   background: #fff;
-  border: 1px solid #cbd2d9;
-  border-radius: 10px;
+  border: 1px solid var(--amgt-trait);
+  border-radius: 8px;
   overflow: hidden;
 }
 .rgl-bloc__titre {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
-  padding: 10px 14px 8px;
-  font-size: 13px;
+  padding: 12px 14px 6px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  color: #52606d;
+  color: var(--amgt-texte);
 }
+.rgl-bloc__titre .amgt-cadre__ic:empty { display: none; }
+.rgl-bloc__corps { padding: 0 14px 12px; }
+.rgl-bloc__corps .rgl-note { margin: 0 0 10px; }
 
 .rgl-row {
   display: flex;
@@ -46,47 +56,52 @@ html[data-app="reglages"] body {
   box-sizing: border-box;
   padding: 12px 14px;
   border: none;
-  border-top: 1px solid #e4e7eb;
+  min-height: 48px;
+  border-top: 1px solid var(--amgt-trait);
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
   text-align: left;
   text-decoration: none;
 }
 .rgl-row--action { cursor: pointer; }
-.rgl-row--action:hover { background: #f5f7fa; }
+@media (hover: hover) { .rgl-row--action:hover { background: var(--amgt-petrole-clair); } }
+.rgl-row--action:focus-visible { outline: 2px solid var(--amgt-petrole); outline-offset: -2px; }
+.rgl-bloc__titre + .rgl-row { border-top: none; }
 .rgl-row__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.rgl-row__aide { font-size: 13px; color: #616e7c; }
-.rgl-row__chevron { font-size: 22px; color: #9aa5b1; line-height: 1; }
+.rgl-row__aide { font-size: 13px; color: var(--amgt-second); }
+.rgl-row__chevron { flex: none; display: flex; color: var(--amgt-petrole); }
+.rgl-row--off .rgl-row__chevron { color: #9aa5b1; }
 
-.rgl-note { color: #52606d; }
+.rgl-note { color: var(--amgt-second); }
 .rgl-btn {
-  padding: 12px 18px;
+  min-height: 44px;
+  padding: 10px 18px;
   font-size: 16px;
-  border-radius: 6px;
-  border: 1px solid #cbd2d9;
+  color: var(--amgt-texte);
+  border-radius: 8px;
+  border: 1px solid var(--amgt-bord-btn);
   background: #fff;
   cursor: pointer;
 }
-.rgl-btn--primary { background: #2c3e50; border-color: #2c3e50; color: #fff; }
+.rgl-btn--primary { background: var(--amgt-petrole); border-color: var(--amgt-petrole); color: #fff; }
 
 /* Champ de réglage dans une ligne (ex. durée d'une mesure) */
-.rgl-input { padding: 9px 10px; font-size: 16px; border: 1px solid #9aa5b1; border-radius: 6px; box-sizing: border-box; background: #fff; color: inherit; }
+.rgl-input { padding: 9px 10px; font-size: 16px; border: 1px solid #cbd2d9; border-radius: 6px; box-sizing: border-box; background: #fff; color: inherit; }
 .rgl-row__champ { display: flex; align-items: center; gap: 6px; flex: none; }
 .rgl-row__champ .rgl-input { width: 5.5em; text-align: right; }
-.rgl-row__unite { color: #52606d; }
+.rgl-row__unite { color: var(--amgt-second); }
 
 /* Sous-écrans */
 .rgl-principal[hidden], .rgl-sous[hidden] { display: none; }
-.rgl-retour { margin: 2px 0 8px; padding: 8px 4px; background: none; border: none; color: #1f5f99; font-size: 16px; cursor: pointer; }
-.rgl-ecran__titre { margin: 0 0 14px; font-size: 24px; }
+/* Ancien lien « ‹ Réglages » et titre d'écran : remplacés par le bandeau à chaîne (charte du 02.12.2026). */
 
 /* Formulaires (Services et relais) */
 .rgl-bloc--formulaire { padding-bottom: 6px; }
 .rgl-champ { display: flex; flex-direction: column; gap: 4px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
 .rgl-input--large { width: 100%; font-weight: 400; }
-.rgl-aide { margin: 0; padding: 4px 14px 10px; font-size: 13px; color: #616e7c; }
+.rgl-aide { margin: 0; padding: 4px 14px 10px; font-size: 13px; color: var(--amgt-second); }
 .rgl-statut { margin: 0 0 12px; padding: 10px 12px; border-radius: 6px; background: #e4e7eb; }
 .rgl-statut--ok { background: #e3f2e8; color: #1e6b3a; }
 .rgl-statut--erreur { background: #fde2e2; color: #9b1c1c; }
@@ -98,7 +113,7 @@ html[data-app="reglages"] body {
 
 /* Droit requis, affiché à côté du nom d'une ligne (même teinte que les droits de la page Utilisateurs) */
 .rgl-row__text--pastille { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.rgl-pastille { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: #2c3e50; color: #fff; }
+.rgl-pastille { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--amgt-petrole); color: #fff; }
 /* Ligne réservée à un droit que le compte n'a pas : grisée */
 .rgl-row--off { opacity: .45; cursor: not-allowed; }
 .rgl-check { width: 20px; height: 20px; flex: none; }
@@ -106,24 +121,24 @@ html[data-app="reglages"] body {
 /* Écran « Attributs » : tableau large, défilant horizontalement sur téléphone */
 #reglages-root:has(.rgl-ecran--attributs) { max-width: 1100px; }
 .rgl-barre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
-.rgl-ic { background: none; border: none; padding: 6px; color: #1f5f99; cursor: pointer; line-height: 0; }
+.rgl-ic { background: none; border: none; padding: 6px; color: var(--amgt-petrole); cursor: pointer; line-height: 0; }
 .rgl-ic:disabled { color: #9aa5b1; cursor: default; }
 .rgl-btn--petit { padding: 7px 12px; font-size: 14px; }
-.rgl-compteur { font-size: 13px; color: #52606d; }
+.rgl-compteur { font-size: 13px; color: var(--amgt-second); }
 .rgl-puces { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
-.rgl-puce { padding: 6px 12px; border: 1px solid #9aa5b1; border-radius: 16px; background: #fff; font-size: 14px; cursor: pointer; }
-.rgl-puce--on { background: #2c3e50; border-color: #2c3e50; color: #fff; }
+.rgl-puce { padding: 6px 12px; border: 1px solid var(--amgt-bord-btn); border-radius: 16px; background: #fff; font-size: 14px; cursor: pointer; }
+.rgl-puce--on { background: var(--amgt-petrole); border-color: var(--amgt-petrole); color: #fff; }
 .rgl-recherche { margin: 0 0 10px; }
 .rgl-statut { white-space: pre-line; }
-.rgl-tableau-cadre { overflow: auto; max-height: 70vh; background: #fff; border: 1px solid #cbd2d9; border-radius: 10px; }
+.rgl-tableau-cadre { overflow: auto; max-height: 70vh; background: #fff; border: 1px solid var(--amgt-trait); border-radius: 8px; }
 .rgl-tableau { border-collapse: collapse; width: 100%; font-size: 14px; }
-.rgl-tableau th { position: sticky; top: 0; background: #e4e7eb; text-align: left; padding: 8px; font-size: 13px; white-space: nowrap; }
-.rgl-tableau td { padding: 2px 4px; border-top: 1px solid #e4e7eb; }
+.rgl-tableau th { position: sticky; top: 0; background: var(--amgt-fond); color: var(--amgt-second); font-weight: 600; text-align: left; padding: 8px; font-size: 13px; white-space: nowrap; }
+.rgl-tableau td { padding: 2px 4px; border-top: 1px solid var(--amgt-trait); }
 .rgl-tableau .rgl-cell { width: 100%; min-width: 9em; box-sizing: border-box; padding: 6px; font: inherit; border: 1px solid transparent; border-radius: 4px; background: transparent; }
-.rgl-tableau .rgl-cell:focus { border-color: #1f5f99; background: #fff; }
-.rgl-tableau .rgl-ro { display: inline-block; padding: 6px; color: #52606d; white-space: nowrap; }
+.rgl-tableau .rgl-cell:focus { border-color: var(--amgt-petrole); background: #fff; }
+.rgl-tableau .rgl-ro { display: inline-block; padding: 6px; color: var(--amgt-second); white-space: nowrap; }
 .rgl-tableau tr.rgl-modif { background: #fff8e1; }
-.rgl-tableau .rgl-cell::placeholder { font-style: italic; color: #52606d; opacity: 1; }
+.rgl-tableau .rgl-cell::placeholder { font-style: italic; color: var(--amgt-second); opacity: 1; }
 
 /* Écran « Intégration de zones » (Adaptations de plans) : deux tables aux mêmes colonnes */
 #reglages-root:has(.rgl-iz__table) { max-width: 1100px; }
@@ -131,7 +146,7 @@ html[data-app="reglages"] body {
 .rgl-iz__filtre { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
 .rgl-iz__champ { flex: 1 1 10em; min-width: 0; }
 .rgl-iz__sel { flex: 0 1 auto; }
-.rgl-iz__legende { font-size: 13px; color: #52606d; margin: 6px 0 4px; }
+.rgl-iz__legende { font-size: 13px; color: var(--amgt-second); margin: 6px 0 4px; }
 .rgl-iz__cadre { max-height: 40vh; }
 .rgl-iz__table { table-layout: fixed; font-size: 13px; }
 .rgl-iz__table td { padding: 6px 4px; overflow-wrap: anywhere; }
@@ -156,14 +171,14 @@ html[data-app="reglages"] body {
 .rgl-iz__voile { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .rgl-iz__fenetre { background: #fff; border-radius: 12px; width: min(380px, 100%); max-height: 92vh; overflow: auto; padding: 14px; box-sizing: border-box; }
 .rgl-iz__f-tete { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
-.rgl-iz__f-sous { font-size: 13px; color: #52606d; margin: 2px 0 10px; }
+.rgl-iz__f-sous { font-size: 13px; color: var(--amgt-second); margin: 2px 0 10px; }
 .rgl-iz__champ-f { display: block; margin: 0 0 8px; }
-.rgl-iz__champ-f span { display: block; font-size: 12px; color: #52606d; margin-bottom: 2px; }
+.rgl-iz__champ-f span { display: block; font-size: 12px; color: var(--amgt-second); margin-bottom: 2px; }
 .rgl-iz__champ-f .rgl-input { width: 100%; box-sizing: border-box; }
-.rgl-iz__champ-f input::placeholder { font-style: italic; color: #52606d; opacity: 1; }
+.rgl-iz__champ-f input::placeholder { font-style: italic; color: var(--amgt-second); opacity: 1; }
 .rgl-iz__msg { font-size: 13px; min-height: 1em; margin: 4px 0; white-space: pre-line; }
-.rgl-iz__f-pied { display: flex; align-items: center; gap: 8px; border-top: 1px solid #e4e7eb; padding-top: 8px; }
-.rgl-iz__f-aide { flex: 1; font-size: 12px; color: #52606d; text-align: center; }
+.rgl-iz__f-pied { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--amgt-trait); padding-top: 8px; }
+.rgl-iz__f-aide { flex: 1; font-size: 12px; color: var(--amgt-second); text-align: center; }
 
 /* Arborescence du stockage (arborescenceEcran.js) */
 .rgl-arbo__barre { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
@@ -172,7 +187,7 @@ html[data-app="reglages"] body {
 .rgl-arbo summary { cursor: pointer; padding: 4px 0; }
 .rgl-arbo__dossier { font-weight: 600; margin-right: 8px; word-break: break-all; }
 .rgl-arbo__nom { word-break: break-all; margin-right: 8px; }
-.rgl-arbo__info { color: #52606d; font-size: 13px; }
+.rgl-arbo__info { color: var(--amgt-second); font-size: 13px; }
 .rgl-arbo__fichier { padding: 2px 0; }
 
 /* Remise à zéro des fiches (remiseAZeroEcran.js) */
