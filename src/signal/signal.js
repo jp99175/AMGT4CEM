@@ -144,7 +144,7 @@ async function renderMenu() {
   SIG.All.count().then((n) => { allCounter.textContent = n == null ? 'indisponible' : String(n); });
   // Menu en cadres (charte du 02.12.2026). Icônes du registre, en attendant éventuellement des dessins de Jph.
   const nav = h('nav', { class: 'sig4cem-menu', 'aria-label': 'Signalements et demandes' },
-    cadre('saisie', 'Nouvelle entrée', item('Signalement / demande', { text: '' }, startNewEntry)),
+    cadreNouvelle(null),
     cadre('enregistrerLocal', 'Mes entrées',
       item('Draft', { text: `${c.draft} en local` }, () => openList('draft')),
       item('Téléversement en cours', { text: `${enFile}/${c.lot}` }, () => openList('file')),
@@ -267,9 +267,33 @@ function startEdit(entry) {
 }
 
 // ------------------------------------------------------------------ nouvelle entrée
-async function startNewEntry() {
+/** Types d'entrée proposés sous « Nouvelle entrée » (d'autres suivront : amiante, inspections, constats). */
+const TYPES_NOUVELLE = [{ libelle: 'Signalement / demande', lancer: (depuis) => startNewEntry(depuis) }];
+
+/**
+ * Cadre « Nouvelle entrée » d'une seule ligne (décision du 02.12.2026) : un toucher le déploie et propose les types
+ * d'entrée ; un second le replie. Replié à chaque affichage. `depuis` : écran d'origine ('all' depuis « Toutes les entrées »).
+ */
+function cadreNouvelle(depuis) {
+  const corps = h('div', { class: 'amgt-cadre__deploye', hidden: '' },
+    ...TYPES_NOUVELLE.map((t) => item(t.libelle, { text: '' }, () => t.lancer(depuis))));
+  const tete = h('button', { type: 'button', class: 'amgt-cadre__titre amgt-cadre__titre--bouton', 'aria-expanded': 'false' });
+  tete.innerHTML = `<span class="amgt-cadre__ic" aria-hidden="true"><span class="amgt-cadre__masque" style="width:20px;height:20px;-webkit-mask-image:url('./src/nav/icone-saisie.svg');mask-image:url('./src/nav/icone-saisie.svg')"></span></span>`;
+  const chev = h('span', { class: 'amgt-cadre__chevron', 'aria-hidden': 'true' });
+  chev.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›';
+  tete.append(h('span', { class: 'amgt-cadre__nom', text: 'Nouvelle entrée' }), chev);
+  tete.addEventListener('click', () => {
+    const ouvert = corps.hidden;
+    corps.hidden = !ouvert;
+    tete.setAttribute('aria-expanded', String(ouvert));
+  });
+  return h('section', { class: 'amgt-cadre amgt-cadre--deployable' }, tete, corps);
+}
+SIG.cadreNouvelle = cadreNouvelle;
+
+async function startNewEntry(depuis) {
   if (!(await requireSession('Connectez-vous pour saisir un signalement ou une demande.'))) return;
-  origin = null;
+  origin = depuis || null;
   openForm(newId(), null, false); // formulaire complet tout de suite ; la position se pointe depuis son champ
 }
 
@@ -343,6 +367,8 @@ async function saveEntry(data, send) {
   notice = '';
   // Depuis la bulle de la carte : « Enregistrer en local » mène à la liste des brouillons, « Enregistrer et envoyer » ramène à la carte.
   if (origin === 'carte' && !send) origin = 'draft';
+  // Nouvelle entrée lancée depuis « Toutes les entrées » : en local, elle n'est pas encore sur le serveur → Draft.
+  if (origin === 'all' && !send && !(prev && prev.reference)) origin = 'draft';
   await backToOrigin(message);
   return true;
 }

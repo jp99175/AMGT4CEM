@@ -59,3 +59,13 @@ svg.amgt-bandeau__ic { fill: none; stroke: #fff; stroke-linecap: round; stroke-l
 .amgt-ligne__aide { display: block; font-size: 13px; color: var(--amgt-second); }
 .amgt-ligne__compteur { flex: none; font-size: 14px; color: var(--amgt-second); }
 .amgt-ligne__chevron { flex: none; display: flex; color: var(--amgt-petrole); }
+
+/* Cadre déployable (« Nouvelle entrée ») : une seule ligne ; un toucher le déploie (chevron vers le bas). */
+.amgt-cadre__titre--bouton { width: 100%; min-height: 48px; padding: 12px 14px; font: inherit; font-size: 15px; font-weight: 600; color: var(--amgt-texte); text-align: left; background: none; border: none; cursor: pointer; }
+.amgt-cadre__titre--bouton .amgt-cadre__nom { flex: 1; }
+.amgt-cadre__chevron { flex: none; display: flex; color: var(--amgt-petrole); transition: transform 0.15s; }
+.amgt-cadre__titre--bouton[aria-expanded="true"] .amgt-cadre__chevron { transform: rotate(90deg); }
+@media (hover: hover) { .amgt-cadre__titre--bouton:hover { background: var(--amgt-petrole-clair); } }
+.amgt-cadre__titre--bouton:focus-visible { outline: 2px solid var(--amgt-petrole); outline-offset: -2px; }
+.amgt-cadre__deploye[hidden] { display: none; }
+.amgt-cadre__deploye .amgt-ligne { border-top: 1px solid var(--amgt-trait); padding-left: 44px; }

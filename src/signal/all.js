@@ -80,7 +80,7 @@ SIG.All = {
     this.el.append(SIG.bandeau('Toutes les entrées'), h('p', { class: 'sig4cem-note', text: 'Chargement…' }));
     const rows = await this.fetch();
     this.el.textContent = '';
-    this.el.append(SIG.bandeau(`Toutes les entrées${rows ? ` (${rows.length})` : ''}`));
+    this.el.append(SIG.bandeau(`Toutes les entrées${rows ? ` (${rows.length})` : ''}`), SIG.cadreNouvelle('all'));
     if (!rows) {
       this.el.append(h('p', { class: 'sig4cem-note', text: 'Lecture impossible : connexion requise ou serveur injoignable.' }));
       return;
