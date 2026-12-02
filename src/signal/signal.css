@@ -322,3 +322,13 @@ html[data-app="signal"] body {
 .sig4cem-btn--enr { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .sig4cem-btn--enr svg { flex: none; color: #fff; }
 .sig4cem-btn--annuler { display: block; width: 100%; margin-top: 10px; }
+
+/* Corbeille de « Mes dernières entrées » (entrées supprimées du serveur, décision du 02.12.2026). */
+.sig4cem-corbeille { margin-top: 12px; }
+.sig4cem-corbeille__ic { background: currentColor; }
+.sig4cem-list--corbeille { margin: 0; padding: 0 10px; }
+.sig4cem-listrow--supprimee { background: #eceff1; }
+.sig4cem-listrow--supprimee .sig4cem-row__vign { filter: grayscale(1); opacity: 0.5; }
+.sig4cem-listrow--supprimee .sig4cem-row__title, .sig4cem-listrow--supprimee .sig4cem-row__nd, .sig4cem-listrow--supprimee .sig4cem-row__meta, .sig4cem-listrow--supprimee .sig4cem-row__status { opacity: 0.6; }
+.sig4cem-row__supprimee { display: block; font-weight: 600; color: #b42318; }
+.sig4cem-corbeille__vider { display: block; width: calc(100% - 20px); margin: 4px 10px 12px; }

@@ -145,7 +145,7 @@ const Fiche = {
     const resume = ctx.resume ? this._depuisResume(ctx.resume) : { reference: ctx.reference };
     this._afficher(resume, { chargement: true });
     const connecte = typeof AMGT4CEM_Auth !== 'undefined' && AMGT4CEM_Auth.session();
-    if (connecte) {
+    if (connecte && !ctx.supprimee) {
       try {
         const appel = (suite, blob) => AMGT4CEM_Auth.call(`/signalements/${encodeURIComponent(ctx.reference)}/${suite}`, blob ? { blob: true } : undefined);
         const [f, journal] = await Promise.all([
@@ -164,7 +164,10 @@ const Fiche = {
     if (ctx.local) { try { local = await ctx.local(); } catch (err) { console.warn('[AMGT4CEM] Entrée locale illisible :', err); } }
     if (jeton !== this._jeton) return;
     const d = local ? { ...resume, ...this._depuisResume(local), statut: resume.statut, photos: this._photosLocales(local), complet: true } : resume;
-    this._afficher(d, { avis: local ? 'Sans connexion : contenu enregistré sur cet appareil.' : 'Fiche complète indisponible : connexion requise.' });
+    // Entrée supprimée du serveur (corbeille de « Mes dernières entrées ») : seule la copie de l'appareil reste.
+    const avis = ctx.supprimee ? 'Entrée supprimée du serveur : contenu gardé sur cet appareil.'
+      : (local ? 'Sans connexion : contenu enregistré sur cet appareil.' : 'Fiche complète indisponible : connexion requise.');
+    this._afficher(d, { avis });
   },
 
   // ------------------------------------------------------------------ données (une seule forme pour l'affichage)
@@ -551,6 +554,7 @@ const Fiche = {
 
   /** Barre du bas : Modifier · PDF · ⋮, la barre d'actions des listes et de la carte (src/barreActions.js). */
   _barre(d) {
+    if (this._ctx && this._ctx.supprimee) return; // entrée supprimée du serveur : ni Modifier, ni PDF, ni ⋮
     const ctx = this._ctx;
     this._pied.textContent = '';
     const barre = AMGT4CEM_BarreActions.creer({

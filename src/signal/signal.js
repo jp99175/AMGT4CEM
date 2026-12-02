@@ -139,6 +139,15 @@ async function renderMenu() {
   const c = await SIG.Entries.counts();
   const enFile = c.file + c.erreur;
   // Toutes les entrées : compte du serveur (actives dans le système), demandé en arrière-plan pour ne pas retarder le menu.
+  // « Mes dernières entrées » : les entrées supprimées du serveur (corbeille de la liste) ne sont pas comptées.
+  const dernieres = item('Mes dernières entrées', { text: String(c.envoye) }, () => openList('envoye'));
+  if (c.envoye && SIG.statutsServeur) {
+    SIG.statutsServeur().then(async (m) => {
+      if (!m) return;
+      const n = (await SIG.Entries.all()).filter((e) => e.statut === S.ENVOYE && (!e.reference || m.has(e.reference))).length;
+      dernieres.querySelector('.amgt-ligne__compteur').textContent = String(n);
+    }).catch(() => {});
+  }
   const allItem = item('Signalement / demande', { text: '…' }, () => openAll());
   const allCounter = allItem.querySelector('.amgt-ligne__compteur');
   SIG.All.count().then((n) => { allCounter.textContent = n == null ? 'indisponible' : String(n); });
@@ -148,7 +157,7 @@ async function renderMenu() {
     cadre('enregistrerLocal', 'Mes entrées',
       item('Draft', { text: `${c.draft} en local` }, () => openList('draft')),
       item('Téléversement en cours', { text: `${enFile}/${c.lot}` }, () => openList('file')),
-      item('Mes dernières entrées', { text: String(c.envoye) }, () => openList('envoye'))),
+      dernieres),
     cadre('personnes', 'Toutes les entrées', allItem));
   const parts = [nav];
   if (c.erreur) parts.unshift(h('p', { class: 'sig4cem-badge', text: `${c.erreur} entrée(s) en erreur d'envoi` }));

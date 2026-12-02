@@ -147,7 +147,18 @@ SIG.List = {
 
   async render() {
     this._fiches = new Map();
-    const rows = await this._entries();
+    let rows = await this._entries();
+    // « Mes dernières entrées » : une entrée envoyée absente de la liste du serveur y a été supprimée ; elle passe dans la
+    // corbeille (décision du 02.12.2026). Sans connexion ou sans réponse du serveur, on ne sait pas : rien ne bouge.
+    let corbeille = [];
+    if (this.kind === 'envoye') {
+      const m = await Promise.race([statutsServeur(), new Promise((ok) => setTimeout(() => ok(null), 5000))]);
+      if (m) {
+        // Toute la corbeille, quelle que soit la période choisie ; la liste n'en garde aucune.
+        corbeille = (await SIG.Entries.all()).filter((e) => e.statut === S.ENVOYE && e.reference && !m.has(e.reference));
+        rows = rows.filter((e) => !(e.reference && !m.has(e.reference)));
+      }
+    }
     const ids = new Set(rows.map((r) => r.id));
     for (const id of Array.from(this.selected)) if (!ids.has(id)) this.selected.delete(id);
     const selectable = this.kind !== 'envoye';
@@ -165,6 +176,7 @@ SIG.List = {
     const list = h('ul', { class: 'sig4cem-list' });
     for (const entry of rows) list.append(this._row(entry, selectable));
     el.append(list);
+    if (corbeille.length) el.append(this._corbeille(corbeille));
     if (this.kind === 'envoye') {
       el.append(h('p', { class: 'sig4cem-note', text: "Une entrée déjà envoyée ne se modifie pas ici : les révisions d'une entrée envoyée restent à faire." }));
     }
@@ -208,7 +220,7 @@ SIG.List = {
       h('div', { class: 'sig4cem-list__actions' }, ...actions));
   },
 
-  _row(entry, selectable) {
+  _row(entry, selectable, supprimee) {
     const photos = (entry.pieces || []).length;
     const envoyee = entry.statut === S.ENVOYE && !!entry.reference;
     // Entrée envoyée : le statut de traitement (lu sur le serveur) remplace le nombre de photos.
@@ -232,7 +244,7 @@ SIG.List = {
       vignetteDe(entry).then((url) => url || vignetteServeur(entry)).then((url) => { if (url) { vign.style.backgroundImage = `url(${url})`; } }).catch((err) => console.warn('[SIG4CEM] Vignette non calculée :', err));
     }
     const metaEl = h('span', { class: 'sig4cem-row__meta', text: meta });
-    if (envoyee) {
+    if (envoyee && !supprimee) {
       statutsServeur().then((m) => {
         const tr = m && m.get(entry.reference);
         const code = (tr && tr.statut) || 'NOUVEAU';
@@ -243,9 +255,10 @@ SIG.List = {
     }
     const rest = h('div', { class: 'sig4cem-row__rest' },
       nd ? h('span', { class: 'sig4cem-row__nd', text: nd }) : null,
-      metaEl, ident, status);
+      metaEl, ident, status,
+      supprimee ? h('span', { class: 'sig4cem-row__supprimee', text: 'Supprimée du serveur' }) : null);
     const body = h('div', { class: 'sig4cem-row__body' }, titleEl, rest);
-    const li = h('li', { class: 'sig4cem-listrow' });
+    const li = h('li', { class: `sig4cem-listrow${supprimee ? ' sig4cem-listrow--supprimee' : ''}` });
     if (selectable) {
       const cb = h('input', { type: 'checkbox', 'aria-label': `Sélectionner ${title}` });
       cb.checked = this.selected.has(entry.id);
@@ -267,7 +280,8 @@ SIG.List = {
           reference: entry.reference,
           resume: { ...entry, _statutTraitement: entry._statutTraitement },
           local: () => SIG.Entries.get(entry.id),
-          modifier: this.ctx.revise ? { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => this.ctx.revise(entry.reference)) } : null,
+          supprimee: !!supprimee,
+          modifier: !supprimee && this.ctx.revise ? { onClick: () => AMGT4CEM_FicheConsultation.fermer(() => this.ctx.revise(entry.reference)) } : null,
           // Bandeau de la fiche : « Saisie › Mes dernières entrées › 2026-0002 ».
           fil: { onglet: 'signal', racine: { nom: 'Saisie', aller: () => AMGT4CEM_FicheConsultation.fermer(() => this.ctx.back()) },
             chemin: [{ nom: TITRES[this.kind], aller: () => AMGT4CEM_FicheConsultation.fermer() }] },
@@ -276,10 +290,37 @@ SIG.List = {
         });
       };
       ouvrir.addEventListener('click', ouvrirFiche);
-      if (entry.reference) this._fiches.set(entry.reference, ouvrirFiche);
+      if (entry.reference && !supprimee) this._fiches.set(entry.reference, ouvrirFiche);
       li.append(ouvrir);
     }
     return li;
+  },
+
+  /** Cadre « Corbeille (n) », replié : entrées supprimées du serveur, grisées ; « Vider la corbeille » efface leurs copies locales. */
+  _corbeille(entrees) {
+    const corps = h('div', { class: 'amgt-cadre__deploye', hidden: '' });
+    const liste = h('ul', { class: 'sig4cem-list sig4cem-list--corbeille' });
+    for (const e of entrees) liste.append(this._row(e, false, true));
+    const vider = h('button', { type: 'button', class: 'sig4cem-btn sig4cem-corbeille__vider', text: 'Vider la corbeille' });
+    vider.addEventListener('click', async () => {
+      const n = entrees.length;
+      if (!confirm(`Effacer de cet appareil ${n > 1 ? `les ${n} entrées supprimées du serveur` : "l'entrée supprimée du serveur"} et leurs photos ? Le serveur n'est pas touché.`)) return;
+      for (const e of entrees) await SIG.Entries.remove(e.id);
+      this.notice = `Corbeille vidée (${n} entrée${n > 1 ? 's' : ''}).`;
+      await this.render();
+    });
+    corps.append(liste, vider);
+    const tete = h('button', { type: 'button', class: 'amgt-cadre__titre amgt-cadre__titre--bouton', 'aria-expanded': 'false' });
+    tete.innerHTML = '<span class="amgt-cadre__ic" aria-hidden="true"><span class="annotate-ic annotate-ic--poubelle sig4cem-corbeille__ic"></span></span>';
+    const chev = h('span', { class: 'amgt-cadre__chevron', 'aria-hidden': 'true' });
+    chev.innerHTML = AMGT4CEM_Icones.svg('chevronDroite');
+    tete.append(h('span', { class: 'amgt-cadre__nom', text: `Corbeille (${entrees.length})` }), chev);
+    tete.addEventListener('click', () => {
+      const ouvert = corps.hidden;
+      corps.hidden = !ouvert;
+      tete.setAttribute('aria-expanded', String(ouvert));
+    });
+    return h('section', { class: 'amgt-cadre amgt-cadre--deployable sig4cem-corbeille' }, tete, corps);
   },
 
   async _toDraft() {
