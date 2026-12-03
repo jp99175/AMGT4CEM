@@ -15,6 +15,9 @@
  * Fenêtre d'attributs (droit « attributs ») : toucher le nom d'une ligne ; enregistrement direct à la disquette (zone :
  * data/lieux/lieux.json, `nom` = nom FR, plus `name_nl` et `references` ; objet : data/ditp-diov/polygones.json).
  *
+ * Entrées d'attributs sans contour : pas affichées ici (ce ne sont pas des objets du shapefile) ; un bouton les compte
+ * et ouvre Réglages > Attributs, où elles se vérifient et se suppriment.
+ *
  * Étape 1 : écran et déplacements en attente seulement. « Appliquer » montre le récapitulatif ; l'écriture réelle
  * (d'abord sur la couche d'essai de R2) est la prochaine étape. Rien n'est enregistré.
  */
@@ -155,9 +158,11 @@ async function monter(conteneur, opts = {}) {
 
   const genres = Object.keys(vocab.genres || {});
   const libelle = (g) => (vocab.genres[g] && vocab.genres[g].libelle) || g;
-  const lignes = construireLignes(zones.lieux, shp.entites, genres, idsShp);
-  // Identifiants gardés par les zones (objets retirés par ↑) : jamais proposés au nettoyage.
+  const toutes = construireLignes(zones.lieux, shp.entites, genres, idsShp);
+  // Identifiants gardés par les zones (objets retirés par ↑) : leur entrée sans contour est normale, elle n'est pas comptée.
   const idsZones = new Set(Object.values(zones.lieux || {}).map((z) => z.id_shapefile).filter(Boolean));
+  const nSansContour = toutes.filter((l) => l.orphelin && !idsZones.has(l.id)).length;
+  const lignes = toutes.filter((l) => !l.orphelin);
   const historique = [];
   const coches = new Set();
   let recherche = ''; let filtreGenre = ''; let filtreEtat = '';
@@ -205,7 +210,7 @@ async function monter(conteneur, opts = {}) {
       for (const l of vis) {
         const c = h('input', { type: 'checkbox', class: 'rgl-iz__case', 'aria-label': `Cocher ${l.nom}` });
         c.checked = coches.has(l.cle);
-        if (!cochable(l)) { c.disabled = true; c.title = l.orphelin ? 'Entrée sans contour dans le shapefile : à supprimer avec « Nettoyer les entrées sans contour ».' : `Zone incomplète (${l.blocage}) : à compléter avec l'outil « Dessiner une zone ».`; }
+        if (!cochable(l)) { c.disabled = true; c.title = `Zone incomplète (${l.blocage}) : à compléter avec l'outil « Dessiner une zone ».`; }
         c.addEventListener('change', () => { if (c.checked) coches.add(l.cle); else coches.delete(l.cle); majBoutons(); });
         const id = l.id ? h('span', { text: l.id }) : (l.cote === 'bas' ? h('i', { text: 'à l\'écriture' }) : h('span', { class: 'rgl-iz__vide', text: '—' }));
         const genre = l.genre ? h('span', { text: libelle(l.genre) }) : h('i', { text: 'vide' });
@@ -478,51 +483,20 @@ async function monter(conteneur, opts = {}) {
       h('div', { class: 'rgl-actions' }, annulerB, ecrireB));
   });
 
-  /* ---- Nettoyage des entrées sans contour (source R2, droit « attributs ») ---- */
-  const zoneNettoyage = h('div', {});
-  const orphelinsNettoyables = () => lignes.filter((l) => l.orphelin && !idsZones.has(l.id));
-  function majNettoyage() {
-    zoneNettoyage.textContent = '';
-    const n = orphelinsNettoyables().length;
-    if (!n) return;
-    const r2 = !!window.AMGT4CEM_Stockage && AMGT4CEM_Stockage.source() === 'r2';
-    if (!(peutEditer && r2)) {
-      zoneNettoyage.append(h('p', { class: 'rgl-note', text: `${n} entrée(s) d'attributs sans contour dans le shapefile. Le nettoyage demande le droit « attributs » et la source R2.` }));
-      return;
-    }
-    const b = h('button', { type: 'button', class: 'rgl-btn', text: `Nettoyer les entrées sans contour (${n})` });
-    b.addEventListener('click', ouvrirNettoyage);
-    zoneNettoyage.append(h('div', { class: 'rgl-actions' }, b));
-  }
-  function ouvrirNettoyage() {
-    zoneNettoyage.textContent = '';
-    const cases = orphelinsNettoyables().sort((a, b) => a.id.localeCompare(b.id)).map((l) => {
-      const c = h('input', { type: 'checkbox' }); c.checked = true;
-      const resume = [l.genre ? libelle(l.genre) : 'genre vide', l.nom || 'sans nom'].join(', ');
-      return { l, c, el: h('label', { style: 'display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid #e4e7eb;' }, c, h('span', null, h('span', { text: l.id }), h('br'), h('span', { class: 'rgl-row__aide', text: resume }))) };
-    });
-    const sup = h('button', { type: 'button', class: 'rgl-btn rgl-btn--primary', text: '' });
-    const annulerB = h('button', { type: 'button', class: 'rgl-btn', text: 'Annuler' });
-    const maj = () => { const k = cases.filter((x) => x.c.checked).length; sup.textContent = `Supprimer ${k} entrée${k > 1 ? 's' : ''}`; };
-    cases.forEach((x) => x.c.addEventListener('change', maj)); maj();
-    annulerB.addEventListener('click', majNettoyage);
-    sup.addEventListener('click', async () => {
-      const ids = cases.filter((x) => x.c.checked).map((x) => x.l.id);
-      if (!ids.length) { dire('Cochez au moins une entrée.', 'erreur'); return; }
-      if (sup.disabled) return;
-      const avant = sup.textContent; sup.disabled = true; sup.textContent = 'Suppression…'; sup.style.opacity = '0.6';
-      try {
-        const out = await AMGT4CEM_Stockage.supprimerAttributs('ditp-diov', ids);
-        for (const id of ids) { delete shp.entites[id]; const i = lignes.findIndex((l) => l.cle === `S:${id}`); if (i >= 0) lignes.splice(i, 1); coches.delete(`S:${id}`); }
-        dire(`${out.supprimees} entrée(s) supprimée(s). L'ancien fichier est archivé ; les identifiants restent réservés.`, 'ok');
-        majNettoyage(); rendre();
-      } catch (err) { sup.disabled = false; sup.textContent = avant; sup.style.opacity = ''; dire(err.message, 'erreur'); }
-    });
-    zoneNettoyage.append(
-      h('p', { class: 'rgl-iz__legende', text: 'Entrées sans contour' }),
-      h('p', { class: 'rgl-note', text: 'Ces entrées n\'ont plus de contour dans le shapefile ni dans les zones. Leur identifiant reste réservé ; l\'ancien fichier d\'attributs est archivé et récupérable.' }),
-      ...cases.map((x) => x.el),
-      h('div', { class: 'rgl-actions' }, annulerB, sup));
+  /* ---- Entrées d'attributs sans contour : renvoi vers Réglages > Attributs ---- */
+  const zoneSansContour = h('div', {});
+  if (nSansContour) {
+    const texte = `${nSansContour} entrée(s) d'attributs sans contour`;
+    if (peutEditer && window.AMGT4CEM_AttributsEcran && R && R.ouvrir) {
+      const b = h('button', { type: 'button', class: 'rgl-btn', text: `${texte} : voir dans Attributs` });
+      b.addEventListener('click', () => {
+        if (etatEcran.modifs() && !window.confirm('Quitter cet écran ? Les déplacements non appliqués seront perdus.')) return;
+        if (R.chaine) R.chaine(null);
+        AMGT4CEM_AttributsEcran.montrerSansContour();
+        R.ouvrir(AMGT4CEM_AttributsEcran);
+      });
+      zoneSansContour.append(h('div', { class: 'rgl-actions' }, b));
+    } else zoneSansContour.append(h('p', { class: 'rgl-note', text: `${texte}. Leur examen demande le droit « attributs ».` }));
   }
 
   etatEcran.modifs = () => recap(lignes).ajouts.length + recap(lignes).retraits.length > 0;
@@ -533,10 +507,9 @@ async function monter(conteneur, opts = {}) {
     haut.el,
     h('div', { class: 'rgl-iz__sep' }, bAnnuler, bBas, bHaut, resume, bAppliquer),
     bas.el,
-    zoneNettoyage,
+    zoneSansContour,
     zoneAppliquer,
     statut);
-  majNettoyage();
   rendre();
   return etatEcran;
 }

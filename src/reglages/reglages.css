@@ -143,6 +143,15 @@ html[data-app="reglages"] body {
 .rgl-tableau .rgl-contour { padding: 0 6px 6px; width: 11em; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 .rgl-tableau .rgl-contour strong { font-weight: 600; }
 .rgl-puce.rgl-puce--sanscontour:not(.rgl-puce--on) { background: #fde8e8; }
+.rgl-ic.rgl-ic--corbeille { display: inline-flex; align-items: center; gap: 3px; line-height: 1; font-size: 13px; }
+.rgl-ic.rgl-ic--corbeille[hidden] { display: none; }
+.rgl-ic-poubelle { display: block; width: 20px; height: 23px; background: currentColor; -webkit-mask: center / contain no-repeat url(../annotate/icons/icone-poubelle.svg); mask: center / contain no-repeat url(../annotate/icons/icone-poubelle.svg); }
+.rgl-tableau .rgl-th-case { width: 28px; text-align: center; }
+.rgl-tableau tr.rgl-asupprimer .rgl-ro, .rgl-tableau tr.rgl-asupprimer .rgl-cell { text-decoration: line-through; }
+.rgl-confirmation { border: 1px solid #c62828; border-radius: 8px; background: #fff; padding: 10px; margin: 0 0 10px; font-size: 14px; }
+.rgl-confirmation p { margin: 0 0 6px; }
+.rgl-confirmation__liste { max-height: 30vh; overflow: auto; }
+.rgl-confirmation__cite { color: #a32d2d; }
 .rgl-tableau .rgl-cell::placeholder { font-style: italic; color: var(--amgt-second); opacity: 1; }
 
 /* Écran « Intégration de zones » (Adaptations de plans) : deux tables aux mêmes colonnes */
