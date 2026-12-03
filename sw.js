@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261203-1606'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261203-2344'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -58,7 +58,7 @@ const FICHIERS = [
   './data/shapefile/polygones.shp',
   './data/shapefile/polygones.shx',
   './data/signalements/vocabulaire.json',
-  './data/synoptique/synoptique-reseau-v18.svg',
+  './data/synoptique/synoptique-reseau-v19.svg',
   './home.html',
   './index.html',
   './src/accountButton.js',

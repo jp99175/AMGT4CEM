@@ -41,7 +41,7 @@ const COLONNES = [
 const SEP_REF = ';';
 let demandeSansContour = false; // posé par « Intégrer au shapefile » : ouvrir avec le filtre « Sans contour »
 const LIEUX_URL = './data/lieux/lieux.json';
-const SYNOPTIQUE_URL = './data/synoptique/synoptique-reseau-v18.svg';
+const SYNOPTIQUE_URL = './data/synoptique/synoptique-reseau-v19.svg';
 const LIENS_URL = './config/synoptique/liens.json';
 
 const ICONES = { disquette: AMGT4CEM_Icones.svg('disquette'), retour: AMGT4CEM_Icones.svg('annuler') };
