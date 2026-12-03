@@ -480,27 +480,6 @@ const Fiche = {
   },
 
   /**
-   * Zones dessinées (couche « Zones à intégrer », data/lieux/lieux.json ou R2) qui portent un genre DITP-DIOV, par exemple
-   * « Auvent ROGIER » (ouvrage atypique) : tant qu'elles ne sont pas intégrées au shapefile, elles n'existent que là.
-   * Renvoie des entités de même forme que celles du référentiel ; [] au moindre souci.
-   */
-  async _lieuxDitpDiov() {
-    try {
-      const S = typeof AMGT4CEM_Stockage !== 'undefined' ? AMGT4CEM_Stockage : null;
-      let data;
-      if (S && S.lireLieux) data = (await S.lireLieux()).data;
-      else { const r = await fetch(`./data/lieux/lieux.json?t=${Date.now()}`, { cache: 'no-store' }); data = r.ok ? await r.json() : {}; }
-      return Object.values((data && data.lieux) || {}).flatMap((l) => {
-        if (!l || !l.genre) return [];
-        if (l.contour && l.contour.length) return [{ geometry: { type: 'Polygon', coordinates: l.contour }, properties: { genre: l.genre } }];
-        return [{ geometry: { type: 'MultiLineString', coordinates: (l.objets || []).flatMap((o) => o.lignes || []) }, properties: { genre: l.genre } }];
-      });
-    } catch (err) {
-      return [];
-    }
-  },
-
-  /**
    * Tracés DITP-DIOV (stations, tunnels, dépôts, ouvrages atypiques) dessinés en SVG par-dessus le fond de la mini-carte,
    * dans le MÊME cadre que l'image (1800 × 300 px au niveau 11, centré sur le point) : aucun décalage possible.
    * Mêmes données, mêmes couleurs et même sélection de genres que la grande carte. Légende sous l'image : seuls les genres
@@ -513,8 +492,7 @@ const Fiche = {
     const Sel = typeof AMGT4CEM_DitpDiovSelectionStore !== 'undefined' ? AMGT4CEM_DitpDiovSelectionStore : null;
     if (!R || !G || !Genres || !Sel) return;
     const L_ = 1800, H_ = 300, res = G.resolution(11);
-    const [base, lieux] = await Promise.all([R.load(), this._lieuxDitpDiov(), Sel.loadShared()]);
-    const features = base.concat(lieux);
+    const [features] = await Promise.all([R.load(), Sel.loadShared()]);
     if (!vue.isConnected) return;
     const x0 = x - (L_ / 2) * res, y1 = y + (H_ / 2) * res; // coin haut-gauche du cadre (Lambert 72)
     const x1 = x0 + L_ * res, y0 = y1 - H_ * res;
