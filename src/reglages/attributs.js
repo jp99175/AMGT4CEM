@@ -14,6 +14,11 @@
  *    fait entre-temps par un autre administrateur (les lignes en conflit ne sont pas écrasées : l'enregistrement
  *    s'arrête et le dit).
  *
+ * Lignes « sans contour » : l'identifiant n'est pas dans le vrai shapefile (.dbf). Rouge léger, avec la liste des
+ * endroits qui le citent encore (numéros de tronçon, références de planche, synoptique, liens du synoptique) ; gris
+ * quand l'objet attend dans les « zones à intégrer » (entrée à garder). Contrôle impossible : rien n'est coloré.
+ * Rien ne se supprime ici (voir l'écran d'intégration des zones).
+ *
  * Une station n'a qu'UN nom. Plusieurs lignes desservies = plusieurs arrêts de même nom, désignés par des références
  * différentes : `references` est une liste de textes (colonne « Références », séparées par « ; »).
  * Nom NL vide → le nom FR s'affiche en italique dans le champ vide (et inversement) ; la donnée, elle, reste vide.
@@ -33,6 +38,9 @@ const COLONNES = [
   { cle: 'sheet_ref', titre: 'Réf. planche' },
 ];
 const SEP_REF = ';';
+const LIEUX_URL = './data/lieux/lieux.json';
+const SYNOPTIQUE_URL = './data/synoptique/synoptique-reseau-v18.svg';
+const LIENS_URL = './config/synoptique/liens.json';
 
 const ICONES = { disquette: AMGT4CEM_Icones.svg('disquette'), retour: AMGT4CEM_Icones.svg('annuler') };
 
@@ -153,6 +161,30 @@ function trouverConflits(lignesModifiees, fichier, origine, envoye) {
   return conflits;
 }
 
+/**
+ * Endroits qui citent encore chacun des identifiants `ids` (Set) : Map identifiant → liste de textes.
+ * `sources` : { interstation, planches } (objets `labels`), `synoptique` (texte SVG), `liens` (objet) ; une source absente est ignorée.
+ * `refs` : référence de planche (ancien format de clé « référence#rang ») → identifiant sans contour.
+ */
+function citations(ids, sources, refs) {
+  const out = new Map([...ids].map((id) => [id, []]));
+  const noter = (id, texte) => { const l = out.get(id); if (l && !l.includes(texte)) l.push(texte); };
+  for (const [cle, d] of Object.entries(sources.interstation || {})) if (d) noter(d.tunnel, `numéro de tronçon ${cle.split('#')[0]}`);
+  for (const [cle, d] of Object.entries(sources.planches || {})) {
+    const code = cle.split('#')[0];
+    const id = ids.has(code) ? code : refs && refs.get(code);
+    if (id) noter(id, `référence de planche ${(d && d.ref) || (ids.has(code) ? '' : code)}`.trim());
+  }
+  for (const balise of String(sources.synoptique || '').match(/<[^>]*\bdata-p="[^"]*"[^>]*>/g) || []) {
+    const attribut = (n) => { const m = new RegExp(`\\s${n}="([^"]*)"`).exec(balise); return m ? m[1] : ''; };
+    const nom = attribut('data-nom') || attribut('id');
+    for (const id of attribut('data-p').match(/P\d{6,}/g) || []) noter(id, `synoptique${nom ? ` (${nom})` : ''}`);
+  }
+  const liens = sources.liens ? JSON.stringify([sources.liens.arrets, sources.liens.tunnels_hors_schema]) : '';
+  for (const id of liens.match(/P\d{6,}/g) || []) noter(id, 'liens du synoptique');
+  return out;
+}
+
 /* ---------- Écran ---------- */
 
 async function lireJson(url) {
@@ -161,6 +193,70 @@ async function lireJson(url) {
   const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(`Lecture impossible (${url}, HTTP ${r.status}).`);
   return r.json();
+}
+
+/**
+ * Contrôle des contours : { absents: Map id → { zone, cites }, manques: [sources non lues] } ou { erreur }.
+ * Quand la source est R2, le shapefile doit venir de R2 : comparer à la copie du dépôt colorerait à tort.
+ */
+async function controlerContours(lignes) {
+  const S = window.AMGT4CEM_Stockage;
+  if (S && S.source() === 'r2' && !S._etat) await S.actualiser();
+  const r2 = !!S && S.source() === 'r2';
+  const lire = async (url) => {
+    const u = `${url}?t=${Date.now()}`;
+    const r = S ? await S.fetch(u, { cache: 'no-store' }) : await fetch(u, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r;
+  };
+  let idsShp = null;
+  try {
+    const r = await lire('./data/shapefile/polygones.dbf');
+    if (!r2 || r.depuisR2) idsShp = AMGT4CEM_AttributsLogique.idsDbf(new Uint8Array(await r.arrayBuffer()));
+  } catch (err) { /* illisible : signalé ci-dessous */ }
+  if (!idsShp || !idsShp.size) return { erreur: 'Contrôle des contours impossible : la liste des contours du shapefile n\'a pas pu être lue. Aucune ligne n\'est colorée.' };
+  const sans = lignes.filter((l) => !idsShp.has(l.id));
+  const manques = [];
+  const essayer = async (nom, f) => { try { return await f(); } catch (err) { manques.push(nom); return null; } };
+  const etiquettes = (nom, fichier, url) => essayer(fichier, async () => {
+    if (!S) return (await (await lire(url)).json()).labels;
+    const r = await S.lireEtiquettes(nom, url);
+    if (r2 && !r.r2) manques.push(`${fichier} (version du serveur : seule la copie publiée a été lue)`);
+    return r.data.labels;
+  });
+  const [zones, interstation, planches, synoptique, liens] = await Promise.all([
+    essayer('zones à intégrer', async () => {
+      if (!S) return (await (await lire(LIEUX_URL)).json()).lieux;
+      const r = await S.lireLieux();
+      if (S.lieuxDansR2() && !r.r2) throw new Error('copie du dépôt');
+      return r.data.lieux;
+    }),
+    etiquettes('numeros-interstation', 'numéros de tronçon', AMGT4CEM_CONFIG.interstationLabelsUrl),
+    etiquettes('reperes-planches', 'références de planche', AMGT4CEM_CONFIG.peLabelAnchorsUrl),
+    essayer('synoptique', async () => (await lire(SYNOPTIQUE_URL)).text()),
+    essayer('liens du synoptique', async () => (await lire(LIENS_URL)).json()),
+  ]);
+  const idsZones = new Set(Object.values(zones || {}).map((z) => z.id_shapefile).filter(Boolean));
+  const refsAvecContour = new Set(lignes.filter((l) => idsShp.has(l.id)).map((l) => l.champs.sheet_ref).filter(Boolean));
+  const refs = new Map(sans.filter((l) => l.champs.sheet_ref && !refsAvecContour.has(l.champs.sheet_ref)).map((l) => [l.champs.sheet_ref, l.id]));
+  const cites = citations(new Set(sans.map((l) => l.id)), { interstation, planches, synoptique, liens }, refs);
+  return { absents: new Map(sans.map((l) => [l.id, { zone: idsZones.has(l.id), cites: cites.get(l.id) }])), manques };
+}
+
+/** Identifiants (champ « id ») d'un .dbf ; null sans ce champ. */
+function idsDbf(d) {
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  const n = v.getUint32(4, true); const lenEntete = v.getUint16(8, true); const lenEnreg = v.getUint16(10, true);
+  let debut = 1; let longueur = 0;
+  for (let i = 32; i < lenEntete - 1 && d[i] !== 0x0d; i += 32) {
+    const nom = new TextDecoder().decode(d.subarray(i, i + 11)).replace(/\0.*$/, '').toLowerCase();
+    if (nom === 'id') { longueur = d[i + 16]; break; }
+    debut += d[i + 16];
+  }
+  if (!longueur || d.length < lenEntete + n * lenEnreg) return null;
+  const ids = new Set();
+  for (let k = 0; k < n; k++) ids.add(new TextDecoder().decode(d.subarray(lenEntete + k * lenEnreg + debut, lenEntete + k * lenEnreg + debut + longueur)).replace(/\0/g, '').trim());
+  return ids;
 }
 
 async function monter(conteneur) {
@@ -186,6 +282,11 @@ async function monter(conteneur) {
   });
   lignes.sort((a, b) => a.id.localeCompare(b.id));
   const parId = new Map(lignes.map((l) => [l.id, l]));
+  const controle = await controlerContours(lignes);
+  const absents = controle.absents || new Map();
+  const estRouge = (id) => absents.has(id) && !absents.get(id).zone;
+  const nRouges = lignes.filter((l) => estRouge(l.id)).length;
+  let sansContourSeul = false;
 
   const historique = []; // pile d'actions : [{ id, avant, apres }]
   let filtreGenres = new Set(); // vide = tous
@@ -214,6 +315,7 @@ async function monter(conteneur) {
   const visibles = () => {
     const q = recherche.trim().toLowerCase();
     return lignes.filter((l) => {
+      if (sansContourSeul && !estRouge(l.id)) return false;
       if (filtreGenres.size && !filtreGenres.has(l.champs.genre)) return false;
       if (!q) return true;
       const c = l.champs;
@@ -241,9 +343,20 @@ async function monter(conteneur) {
     tbody.textContent = '';
     for (const l of visibles()) {
       const tr = h('tr', { 'data-id': l.id });
+      const absent = absents.get(l.id);
+      if (absent) tr.classList.add(absent.zone ? 'rgl-attente' : 'rgl-sanscontour');
       for (const col of COLONNES) {
         const td = h('td');
-        if (col.cle === 'id') td.append(h('span', { class: 'rgl-ro', text: l.id }));
+        if (col.cle === 'id') {
+          td.append(h('span', { class: 'rgl-ro', text: l.id }));
+          if (absent) {
+            const modifie = signature(l.champs) !== (envoye.get(l.id) || origine.get(l.id));
+            const note = h('div', { class: 'rgl-contour' },
+              h('strong', { text: `${absent.zone ? 'dans les zones à intégrer : à garder' : 'sans contour'}${modifie ? ' · modifié' : ''}` }),
+              h('div', { text: absent.cites.length ? `encore cité dans : ${absent.cites.join(', ')}` : `cité nulle part${controle.manques.length ? ' (contrôle incomplet)' : ' dans les fichiers contrôlés'}` }));
+            td.append(note);
+          }
+        }
         else if (col.cle === 'genre') td.append(genreCellule(l));
         else {
           const planche = l.champs.genre === 'planche';
@@ -357,6 +470,10 @@ async function monter(conteneur) {
       b.addEventListener('click', () => { if (filtreGenres.has(g)) filtreGenres.delete(g); else filtreGenres.add(g); construirePuces(); rendre(); });
       puces.append(b);
     }
+    if (controle.erreur) return;
+    const b = h('button', { type: 'button', class: `rgl-puce rgl-puce--sanscontour${sansContourSeul ? ' rgl-puce--on' : ''}`, 'aria-pressed': String(sansContourSeul), text: `Sans contour (${nRouges})` });
+    b.addEventListener('click', () => { sansContourSeul = !sansContourSeul; construirePuces(); rendre(); });
+    puces.append(b);
   };
 
   /* Enregistrer */
@@ -403,11 +520,16 @@ async function monter(conteneur) {
     } catch (err) { dire(err.message, 'erreur'); } finally { majEtat(); }
   });
 
+  const avisContour = controle.erreur
+    ? h('p', { class: 'rgl-statut rgl-statut--erreur', text: controle.erreur })
+    : h('p', { class: 'rgl-note', text: `Rouge léger : identifiant sans contour dans le shapefile. Gris : objet en attente dans les zones à intégrer, entrée à garder. « Encore cité dans » regarde les numéros de tronçon, les références de planche, le synoptique et ses liens.${controle.manques.length ? ` Non contrôlé : ${controle.manques.join(', ')}.` : ''}` });
+
   construirePuces();
   rendre();
   ECRAN.modifs = () => nonEnvoyees().length > 0; // lu par le bandeau (reglages.js) avant de quitter l'écran
   conteneur.append(
     h('p', { class: 'rgl-note', text: 'Attributs des entités du shapefile. Coller depuis un tableur : cliquer dans une cellule puis coller (texte brut). Plusieurs lignes desservies = plusieurs arrêts de même nom : indiquer leurs références séparées par « ; ». Un nom FR ou NL vide s\'affiche en italique avec le nom de l\'autre langue, sans être enregistré.' }),
+    avisContour,
     h('div', { class: 'rgl-barre' }, btnRetour, btnSauver, btnExporter, compteur),
     puces, h('div', { class: 'rgl-recherche' }, champRecherche), statut,
     h('div', { class: 'rgl-tableau-cadre' }, table));
@@ -417,5 +539,5 @@ async function monter(conteneur) {
 const ECRAN = { id: 'attributs', titre: 'Attributs', monter, modifs: () => false };
 window.AMGT4CEM_AttributsEcran = ECRAN;
 
-window.AMGT4CEM_AttributsLogique = { changement, champsDe, signature, appliquerCellule, parserColle, reperesEntetes, normaliserEtVerifier, ecrireChamps, trouverConflits, texteEnRefs };
+window.AMGT4CEM_AttributsLogique = { citations, idsDbf, changement, champsDe, signature, appliquerCellule, parserColle, reperesEntetes, normaliserEtVerifier, ecrireChamps, trouverConflits, texteEnRefs };
 })();

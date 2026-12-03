@@ -138,6 +138,11 @@ html[data-app="reglages"] body {
 .rgl-tableau .rgl-cell:focus { border-color: var(--amgt-petrole); background: #fff; }
 .rgl-tableau .rgl-ro { display: inline-block; padding: 6px; color: var(--amgt-second); white-space: nowrap; }
 .rgl-tableau tr.rgl-modif { background: #fff8e1; }
+.rgl-tableau tr.rgl-sanscontour { background: #fde8e8; }
+.rgl-tableau tr.rgl-attente { background: #eceff1; }
+.rgl-tableau .rgl-contour { padding: 0 6px 6px; width: 11em; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.rgl-tableau .rgl-contour strong { font-weight: 600; }
+.rgl-puce.rgl-puce--sanscontour:not(.rgl-puce--on) { background: #fde8e8; }
 .rgl-tableau .rgl-cell::placeholder { font-style: italic; color: var(--amgt-second); opacity: 1; }
 
 /* Écran « Intégration de zones » (Adaptations de plans) : deux tables aux mêmes colonnes */
