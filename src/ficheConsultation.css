@@ -113,7 +113,12 @@
 .amgt-fc__minicarte { position: relative; flex: none; display: block; width: 100%; height: 150px; padding: 0; border: 1px solid var(--fc-trait); border-radius: 6px; overflow: hidden; background: #e9edf0; cursor: pointer; }
 .amgt-fc__minicarte-toile { position: absolute; left: 50%; top: 50%; width: 1800px; height: 300px; transform: scale(0.5) translate(-50%, -50%); transform-origin: 0 0; }
 .amgt-fc__minicarte-toile img { position: absolute; display: block; max-width: none; }
-.amgt-fc__punaise { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #1aa5d6; border: 2px solid #fff; box-shadow: 0 0 0 1px #0b5c75; }
+.amgt-fc__traces { z-index: 1; pointer-events: none; }
+.amgt-fc__traces svg { display: block; }
+.amgt-fc__legende { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 12px; color: var(--fc-second); }
+.amgt-fc__legende-item { display: inline-flex; align-items: center; gap: 5px; }
+.amgt-fc__legende-pastille { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.amgt-fc__punaise { z-index: 2; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #1aa5d6; border: 2px solid #fff; box-shadow: 0 0 0 1px #0b5c75; }
 .amgt-fc__lien { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 2px; background: none; border: none; font: inherit; font-size: 15px; color: var(--fc-petrole); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Rubriques dépliables : repliées par défaut, une ligne de résumé reste visible. */
