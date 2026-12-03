@@ -15,7 +15,7 @@
 const AMGT4CEM_EcranHorsLigne = (function () {
 'use strict';
 
-const SVG_URL = './data/synoptique/synoptique-reseau-v17.svg';
+const SVG_URL = './data/synoptique/synoptique-reseau-v18.svg';
 const CLE_CHOIX = 'amgt4cem.horsligne.choix.v1';
 const ZOOMS = [12, 11, 10, 9, 8]; // niveaux de la grille Lambert 72 (0,27 à 4,35 m par pixel) ; le plus fin = 12
 const MARGE_FIN_M = 100; // au niveau 12, doublée à chaque niveau en moins (marge constante à l'écran)

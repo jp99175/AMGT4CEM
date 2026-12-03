@@ -39,15 +39,6 @@
         "id_objet": "STA-STOCKEL"
       }
     },
-    "P000005": {
-      "genre": "tunnel",
-      "name_fr": "Delacroix - Clemenceau",
-      "name_nl": "Delacroix - Clemenceau",
-      "ids_externes": {
-        "ogc_fid": 5,
-        "id_objet": "TRO-DELACROIX-CLEMENCEAU-01"
-      }
-    },
     "P000006": {
       "genre": "station",
       "name_fr": "Albert",
@@ -381,15 +372,6 @@
         "id_objet": "TRO-GARE-DU-NORD-ROGIER-01"
       }
     },
-    "P000043": {
-      "genre": "tunnel",
-      "name_fr": "Simonis - Osseghem",
-      "name_nl": "Simonis - Ossegem",
-      "ids_externes": {
-        "ogc_fid": 42,
-        "id_objet": "TRO-SIMONIS-OSSEGHEM-01"
-      }
-    },
     "P000044": {
       "genre": "tunnel",
       "name_fr": "CERIA - La Roue",
@@ -507,28 +489,10 @@
         "id_objet": "TRO-ERASME-EDDY-MERCKX-01"
       }
     },
-    "P000057": {
-      "genre": "tunnel",
-      "name_fr": "Demey - Herrmann-Debroux",
-      "name_nl": "Demey - Herrmann-Debroux",
-      "ids_externes": {
-        "ogc_fid": 55,
-        "id_objet": "TRO-DEMEY-HERMANN-DEBROUX-02"
-      }
-    },
-    "P000058": {
-      "genre": "tunnel",
-      "name_fr": "Delta - Beaulieu",
-      "name_nl": "Delta - Beaulieu",
-      "ids_externes": {
-        "ogc_fid": 56,
-        "id_objet": "TRO-DELTA-BEAULIEU-01"
-      }
-    },
     "P000059": {
       "genre": "tunnel",
-      "name_fr": "Beekkant - Gare de l'Ouest",
-      "name_nl": "Beekkant - Weststation",
+      "name_fr": "Beekkant - Osseghem",
+      "name_nl": "Beekkant - Ossegem",
       "ids_externes": {
         "ogc_fid": 57,
         "id_objet": "TRO-BEEKKANT-GARE-DE-L-OUEST-01"
@@ -712,15 +676,6 @@
       "ids_externes": {
         "ogc_fid": 78,
         "id_objet": "TRO-ARTS-LOI-MAELBEEK-01"
-      }
-    },
-    "P000080": {
-      "genre": "tunnel",
-      "name_fr": "Beekkant - Gare de l'Ouest",
-      "name_nl": "Beekkant - Weststation",
-      "ids_externes": {
-        "ogc_fid": 79,
-        "id_objet": "TRO-BEEKKANT-GARE-DE-L-OUEST-02"
       }
     },
     "P000081": {
@@ -1047,15 +1002,6 @@
         "id_objet": "TRO-PARVIS-DE-SAINT-GILLES-HORTA-01"
       }
     },
-    "P000117": {
-      "genre": "tunnel",
-      "name_fr": "Beekkant - Gare de l'Ouest",
-      "name_nl": "Beekkant - Weststation",
-      "ids_externes": {
-        "ogc_fid": 128,
-        "id_objet": "TRO-BEEKKANT-GARE-DE-L-OUEST-03"
-      }
-    },
     "P000118": {
       "genre": "tunnel",
       "name_fr": "Delacroix - Clemenceau",
@@ -1238,8 +1184,8 @@
     },
     "P000138": {
       "genre": "tunnel",
-      "name_fr": "Osseghem - Beekkant",
-      "name_nl": "Ossegem - Beekkant",
+      "name_fr": "Osseghem - Simonis",
+      "name_nl": "Ossegem - Simonis",
       "ids_externes": {
         "ogc_fid": 136,
         "id_objet": "TRO-OSSEGHEM-BEEKKANT-01"
@@ -1396,15 +1342,6 @@
       "ids_externes": {
         "ogc_fid": 155,
         "id_objet": "TRO-BOTANIQUE-ROGIER-01"
-      }
-    },
-    "P000156": {
-      "genre": "tunnel",
-      "name_fr": "Erasme - Eddy Merckx",
-      "name_nl": "Erasmus - Eddy Merckx",
-      "ids_externes": {
-        "ogc_fid": 156,
-        "id_objet": "TRO-ERASME-EDDY-MERCKX-02"
       }
     }
   }
