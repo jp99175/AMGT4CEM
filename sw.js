@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261203-1234'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261203-1606'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -110,6 +110,7 @@ const FICHIERS = [
   './src/buildInfo.js',
   './src/buildInfoControl.js',
   './src/buildInfoPage.js',
+  './src/carteSignalement.js',
   './src/charte.css',
   './src/creditsLayout.js',
   './src/crs.js',

@@ -10,6 +10,7 @@
 /** Scripts nécessaires à la fabrication, chargés à la demande (la page Carte ne les charge pas d'office). */
 const BESOINS = [
   { ok: () => !!window.jspdf, src: './vendor/jspdf/jspdf.umd.min.js' },
+  { ok: () => typeof AMGT4CEM_CarteSignalement !== 'undefined', src: './src/carteSignalement.js' },
   { ok: () => !!(window.AMGT4CEM_Annotate && window.AMGT4CEM_Annotate.Layout), src: './src/annotate/layout.js' },
   { ok: () => !!(window.AMGT4CEM_Signalements && window.AMGT4CEM_Signalements.Pdf && window.AMGT4CEM_Signalements.Pdf.rapport), src: './src/signalements/pdf.js' },
 ];

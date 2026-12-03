@@ -113,9 +113,10 @@ async function logo() {
 /**
  * Extrait du fond UrbIS gris centré sur le point (Lambert 72) : 1800 × 700 px pour 180 × 70 mm, niveau 13 de la grille
  * des tuiles (≈ 0,136 m par pixel, soit ≈ 245 × 95 m). Tuiles gardées hors ligne d'abord, puis réseau ; à défaut, une image WMS.
- * Repère du point au centre. null si rien ne charge (pas de réseau…). @returns {{data, res}|null}
+ * Repère du point au centre. null si rien ne charge (pas de réseau…). @returns {{data, res, genres}|null} (genres : tracés dessinés, null si indisponibles)
  */
-const CARTE = { l: 1800, h: 700, z: 13, mmL: TW, mmH: 70 };
+// Cadre et repère communs avec la fiche : src/carteSignalement.js (mêmes tracés, mêmes mentions).
+const CARTE = { l: AMGT4CEM_CarteSignalement.L, h: AMGT4CEM_CarteSignalement.H, z: AMGT4CEM_CarteSignalement.Z, mmL: TW, mmH: 70 };
 async function extraitCarte(x, y) {
   if (x == null || y == null) return null;
   const C = typeof AMGT4CEM_CONFIG !== 'undefined' ? AMGT4CEM_CONFIG : null;
@@ -182,20 +183,41 @@ async function extraitCarte(x, y) {
   if (!ok) {
     try { await parWms(); } catch (err) { console.warn('[SIG4CEM] Extrait cartographique indisponible :', err); return null; }
   }
-  // Repère : épingle bleue à pointe sur le point (même dessin que le pointeur de la recherche d'adresses), agrandie.
+  // Tracés DITP-DIOV (mêmes chemins que la fiche, quatre genres toujours) ; sans eux, le rapport sort quand même et le dit.
+  let genres = null;
+  try {
+    const t = await AMGT4CEM_CarteSignalement.traces(x, y);
+    for (const f of t.formes) {
+      const chemin = new Path2D(f.d);
+      if (f.surface) {
+        ctx.globalAlpha = f.opacite;
+        ctx.fillStyle = f.couleur;
+        ctx.fill(chemin, 'evenodd');
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = f.couleur;
+      ctx.lineWidth = f.trait;
+      ctx.lineJoin = 'round';
+      ctx.stroke(chemin);
+    }
+    genres = t.genres.map((g) => ({ libelle: AMGT4CEM_CarteSignalement.libelle(g), couleur: AMGT4CEM_CarteSignalement.couleur(g) }));
+  } catch (err) {
+    console.warn('[SIG4CEM] Tracés DITP-DIOV indisponibles pour le rapport :', err);
+  }
+  // Repère : épingle sur le point (même dessin que la fiche), agrandie.
   const k = 3.2;
   ctx.save();
   ctx.translate(L_ / 2 - 8 * k, H_ / 2 - 22 * k);
   ctx.scale(k, k);
-  const p = new Path2D('M8 22 L1.94 11.5 A7 7 0 1 1 14.06 11.5 Z M12 8 A4 4 0 1 0 4 8 A4 4 0 1 0 12 8 Z');
+  const p = new Path2D(AMGT4CEM_CarteSignalement.EPINGLE);
   ctx.fillStyle = '#fff';
   ctx.fill(p, 'evenodd');
-  ctx.strokeStyle = '#0b5c75';
+  ctx.strokeStyle = AMGT4CEM_CarteSignalement.PETROLE;
   ctx.lineWidth = 1.4;
   ctx.lineJoin = 'round';
   ctx.stroke(p);
   ctx.restore();
-  return { data: c.toDataURL('image/jpeg', 0.88), res };
+  return { data: c.toDataURL('image/jpeg', 0.88), res, genres };
 }
 
 // ------------------------------------------------------------------ mise en page
@@ -308,8 +330,21 @@ async function dessiner(d) {
       police(6.5, false, ENCRE);
       ecrire('50 m', M + 7 + long, y + CARTE.mmH - 3.2);
       y += CARTE.mmH + 3.5;
+      // Légende des genres tracés (pastille + libellé), puis ligne de source : mêmes mentions que la fiche.
+      if (carte.genres && carte.genres.length) {
+        police(7, false, ENCRE);
+        let lx = M;
+        for (const g of carte.genres) {
+          const c = g.couleur.replace('#', '');
+          doc.setFillColor(parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16));
+          doc.rect(lx, y - 2.3, 2.6, 2.6, 'F');
+          ecrire(g.libelle, lx + 4, y);
+          lx += 4 + doc.getTextWidth(txt(g.libelle)) + 6;
+        }
+        y += 4;
+      }
       police(6.5, false, GRIS);
-      ecrire('Extrait du fond de plan UrbIS (© CIRB), Lambert 72. Repère : position du signalement.', M, y);
+      ecrire(carte.genres ? AMGT4CEM_CarteSignalement.SOURCE : AMGT4CEM_CarteSignalement.SOURCE_SANS_TRACES, M, y);
       y += 6;
     } else {
       doc.setFillColor(...FOND);

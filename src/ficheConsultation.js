@@ -398,12 +398,18 @@ const Fiche = {
     const vue = el('button', 'amgt-fc__minicarte');
     vue.type = 'button';
     vue.setAttribute('aria-label', 'Voir sur la carte');
-    vue.append(el('span', 'amgt-fc__punaise'));
+    vue.insertAdjacentHTML('beforeend', `<svg class="amgt-fc__punaise" viewBox="0 0 16 22" width="24" height="33" aria-hidden="true"><path d="${AMGT4CEM_CarteSignalement.EPINGLE}" fill="#fff" fill-rule="evenodd" stroke="${AMGT4CEM_CarteSignalement.PETROLE}" stroke-width="1.4" stroke-linejoin="round"/></svg>`);
+    const echelle = el('span', 'amgt-fc__echelle');
+    echelle.append(el('span', 'amgt-fc__echelle-trait'), el('span', '', '50 m'));
+    vue.append(echelle);
+    // Sous l'image : légende des genres tracés et ligne de source (mêmes mentions que le rapport PDF).
+    const meta = el('div', 'amgt-fc__meta');
+    meta.append(el('p', 'amgt-fc__legende'), el('p', 'amgt-fc__source', AMGT4CEM_CarteSignalement.SOURCE));
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this._cadrer(vue)).observe(vue);
     vue.addEventListener('click', () => this._voir());
-    ligne.append(vue);
-    this._miniCarte(vue, d.x, d.y).catch((err) => { console.warn('[AMGT4CEM] Mini-carte non affichée :', err); vue.remove(); });
-    // Tracés DITP-DIOV par-dessus le fond ; indépendants du fond : en cas d'échec, la mini-carte reste comme avant.
-    this._tracesDitpDiov(vue, d.x, d.y).catch((err) => console.warn('[AMGT4CEM] Tracés DITP-DIOV non affichés :', err));
+    ligne.append(vue, meta);
+    this._miniCarte(vue, d.x, d.y).catch((err) => { console.warn('[AMGT4CEM] Mini-carte non affichée :', err); vue.remove(); meta.remove(); });
+    this._tracesDitpDiov(vue, meta, d.x, d.y).catch((err) => console.warn('[AMGT4CEM] Tracés DITP-DIOV non affichés :', err));
     const lien = el('button', 'amgt-fc__lien');
     lien.type = 'button';
     lien.append(el('span', '', 'Voir sur la carte'));
@@ -416,7 +422,7 @@ const Fiche = {
 
   /**
    * Mini-carte : extrait du fond UrbIS gris centré sur le point, fait des MÊMES tuiles que la grande carte (WMTS, grille
-   * Lambert 72, niveau 11 ≈ 0,54 m par pixel ; largeur visible selon le cadre, hauteur ≈ 80 m), lues d'abord sur l'appareil si elles y sont
+   * Lambert 72, niveau 13 ≈ 0,136 m par pixel, comme le rapport PDF), lues d'abord sur l'appareil si elles y sont
    * gardées (carte hors ligne). Si les tuiles ne répondent pas, ou en mode « WMS seul », une image WMS unique les remplace.
    * Rien ne s'affiche si aucune image ne charge (l'élément est retiré, « Voir sur la carte » reste).
    */
@@ -431,10 +437,9 @@ const Fiche = {
     const u = C.basemaps && C.basemaps.urbis;
     const G = typeof AMGT4CEM_LambertGrid !== 'undefined' ? AMGT4CEM_LambertGrid : null;
     if (!u || !G) throw new Error('fond UrbIS non configuré');
-    // Image de 1800 × 300 px affichée à moitié (900 × 150), centrée sur le point : elle remplit la largeur du cadre quelle
-    // qu'elle soit (téléphone portrait ou paysage, panneau de l'ordinateur), même après une rotation, sans rien recalculer.
-    const L_ = 1800, H_ = 300;
-    const z = 11;
+    // Même cadre que le rapport PDF (src/carteSignalement.js) : 1800 × 700 px, niveau 13, ramené à la largeur du cadre par --k.
+    const L_ = AMGT4CEM_CarteSignalement.L, H_ = AMGT4CEM_CarteSignalement.H;
+    const z = AMGT4CEM_CarteSignalement.Z;
     const res = G.resolution(z);
     const t = u.tuiles;
     const toile = el('div', 'amgt-fc__minicarte-toile');
@@ -480,73 +485,51 @@ const Fiche = {
   },
 
   /**
-   * Tracés DITP-DIOV (stations, tunnels, dépôts, ouvrages atypiques) dessinés en SVG par-dessus le fond de la mini-carte,
-   * dans le MÊME cadre que l'image (1800 × 300 px au niveau 11, centré sur le point) : aucun décalage possible.
-   * Mêmes données, mêmes couleurs et même sélection de genres que la grande carte. Légende sous l'image : seuls les genres
-   * réellement visibles dans le cadre. Aucune forme dans le cadre : rien n'est ajouté.
+   * Tracés DITP-DIOV, échelle, légende et source de la mini-carte : mêmes éléments et mêmes données que le rapport PDF
+   * (src/carteSignalement.js). Les quatre genres sont toujours tracés. Si les données du réseau ne se lisent pas, la source le dit.
    */
-  async _tracesDitpDiov(vue, x, y) {
-    const R = typeof AMGT4CEM_Referentiel !== 'undefined' ? AMGT4CEM_Referentiel : null;
-    const G = typeof AMGT4CEM_LambertGrid !== 'undefined' ? AMGT4CEM_LambertGrid : null;
-    const Genres = typeof AMGT4CEM_DitpDiovGenres !== 'undefined' ? AMGT4CEM_DitpDiovGenres : null;
-    const Sel = typeof AMGT4CEM_DitpDiovSelectionStore !== 'undefined' ? AMGT4CEM_DitpDiovSelectionStore : null;
-    if (!R || !G || !Genres || !Sel) return;
-    const L_ = 1800, H_ = 300, res = G.resolution(11);
-    const [features] = await Promise.all([R.load(), Sel.loadShared()]);
+  async _tracesDitpDiov(vue, meta, x, y) {
+    const C = AMGT4CEM_CarteSignalement;
+    let t = null;
+    try { t = await C.traces(x, y); } catch (err) { console.warn('[AMGT4CEM] Tracés DITP-DIOV non lus :', err); }
     if (!vue.isConnected) return;
-    const x0 = x - (L_ / 2) * res, y1 = y + (H_ / 2) * res; // coin haut-gauche du cadre (Lambert 72)
-    const x1 = x0 + L_ * res, y0 = y1 - H_ * res;
+    meta.querySelector('.amgt-fc__source').textContent = t ? C.SOURCE : C.SOURCE_SANS_TRACES;
+    if (!t) return;
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('width', L_); svg.setAttribute('height', H_);
-    svg.setAttribute('viewBox', `0 0 ${L_} ${H_}`);
-    const vus = new Set();
-    // Ordre de dessin : tunnels dessous, puis dépôts, stations, ouvrages atypiques.
-    const ordre = ['tunnel', 'depot', 'station', 'ouvrage_atypique'];
-    for (const genre of ordre) {
-      if (!Sel.isSelected(genre)) continue;
-      const item = Genres.LISTE.find((g) => g.genre === genre);
-      const style = (item && AMGT4CEM_DITP_DIOV_TYPES[item.type]) || {};
-      const couleur = Genres.couleur(genre);
-      for (const f of features) {
-        if (!f.geometry || !f.properties || f.properties.genre !== genre) continue;
-        const g = f.geometry;
-        const formes = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : null;
-        const lignes = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : null;
-        const anneaux = formes ? formes.flat() : (lignes || []);
-        let d = '';
-        for (const pts of anneaux) {
-          let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
-          for (const q of pts) { if (q[0] < ax) ax = q[0]; if (q[0] > bx) bx = q[0]; if (q[1] < ay) ay = q[1]; if (q[1] > by) by = q[1]; }
-          if (bx < x0 || ax > x1 || by < y0 || ay > y1) continue; // hors du cadre
-          d += pts.map((q, i) => `${i ? 'L' : 'M'}${((q[0] - x0) / res).toFixed(1)} ${((y1 - q[1]) / res).toFixed(1)}`).join('') + (formes ? 'Z' : '');
-        }
-        if (!d) continue;
-        const path = document.createElementNS(NS, 'path');
-        path.setAttribute('d', d);
-        path.setAttribute('fill', formes ? couleur : 'none');
-        path.setAttribute('fill-opacity', String(style.fillOpacity != null ? style.fillOpacity : 0.3));
-        path.setAttribute('fill-rule', 'evenodd');
-        path.setAttribute('stroke', couleur);
-        path.setAttribute('stroke-width', String(Math.max(2, (style.weight || 1) * 2))); // le cadre est affiché à moitié
-        path.setAttribute('stroke-linejoin', 'round');
-        svg.append(path);
-        vus.add(genre);
-      }
+    svg.setAttribute('width', C.L); svg.setAttribute('height', C.H);
+    for (const f of t.formes) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', f.d);
+      path.setAttribute('fill', f.surface ? f.couleur : 'none');
+      path.setAttribute('fill-opacity', String(f.opacite));
+      path.setAttribute('fill-rule', 'evenodd');
+      path.setAttribute('stroke', f.couleur);
+      path.setAttribute('stroke-width', String(f.trait));
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.append(path);
     }
-    if (!vus.size) return;
     const traces = el('div', 'amgt-fc__minicarte-toile amgt-fc__traces');
     traces.append(svg);
     vue.append(traces);
-    const legende = el('p', 'amgt-fc__legende');
-    for (const genre of ordre.filter((g) => vus.has(g))) {
-      const p = el('span', 'amgt-fc__legende-item');
+    this._cadrer(vue);
+    const legende = meta.querySelector('.amgt-fc__legende');
+    for (const genre of t.genres) {
+      const item = el('span', 'amgt-fc__legende-item');
       const pastille = el('span', 'amgt-fc__legende-pastille');
-      pastille.style.background = Genres.couleur(genre);
-      p.append(pastille, document.createTextNode(Genres.libelle(genre)));
-      legende.append(p);
+      pastille.style.background = C.couleur(genre);
+      item.append(pastille, document.createTextNode(C.libelle(genre)));
+      legende.append(item);
     }
-    vue.after(legende);
+  },
+
+  /** Ajuste la toile (1800 px de large) à la largeur du cadre, et l'échelle graphique « 50 m » à la même échelle. */
+  _cadrer(vue) {
+    const C = AMGT4CEM_CarteSignalement;
+    const k = (vue.clientWidth || 1) / C.L;
+    vue.style.setProperty('--k', String(k));
+    const barre = vue.querySelector('.amgt-fc__echelle-trait');
+    if (barre) barre.style.width = `${Math.round((50 / C.res()) * k)}px`;
   },
 
   /** Place une image dans la mini-carte ; la promesse est tenue au chargement, rejetée en cas d'erreur. */
