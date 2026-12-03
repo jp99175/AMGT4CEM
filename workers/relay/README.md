@@ -1,5 +1,8 @@
 # Relais d'enregistrement (Cloudflare Worker)
 
+> Depuis le 03/12/2026, les étiquettes de planche et de tronçon ne passent plus par le relais : elles sont enregistrées
+> dans R2 par le serveur de dépôt (voir `src/peLabelEditor/README.md`).
+
 Permet à l'application d'**enregistrer dans le dépôt** les données modifiées
 par un administrateur :
 

@@ -52,10 +52,17 @@ const AMGT4CEM_Interstation = {
 
   init() {
     this._ready = new Promise((resolve) => (this._resolveReady = resolve));
-    this._fetchOverrides().then((labels) => {
-      this._overrides = labels;
-      this._tryLink();
-    });
+    this.charger();
+  },
+
+  /** (Re)lit les définitions enregistrées : au démarrage, puis à chaque construction du réseau privé (connexion). */
+  async charger() {
+    const numero = (this._lecture = (this._lecture || 0) + 1);
+    const { labels, etag } = await this._fetchOverrides();
+    if (numero !== this._lecture) return; // une lecture plus récente est en cours
+    this._overrides = labels;
+    this._etag = etag;
+    this._tryLink();
   },
 
   /** Résolue quand numéros, définitions enregistrées et tronçons sont chargés et associés. */
@@ -63,16 +70,15 @@ const AMGT4CEM_Interstation = {
     return this._ready;
   },
 
-  /** N'échoue jamais : absent/illisible = aucune étiquette. */
+  /** N'échoue jamais : absent/illisible = aucune étiquette. R2 pour un compte connecté, sinon le dépôt (stockage.js). */
   async _fetchOverrides() {
     try {
-      // no-cache : revalide auprès du serveur (GitHub Pages met les fichiers en cache ~10 min), comme peLabelAnchors.js.
-      const response = await fetch(AMGT4CEM_CONFIG.interstationLabelsUrl, { cache: 'no-cache' });
-      if (response.ok) return ((await response.json()) || {}).labels || {};
+      const r = await AMGT4CEM_Stockage.lireEtiquettes('numeros-interstation', AMGT4CEM_CONFIG.interstationLabelsUrl);
+      return { labels: (r.data && r.data.labels) || {}, etag: r.etag };
     } catch (err) {
       console.warn("[AMGT4CEM] Étiquettes d'interstation illisibles, aucune étiquette affichée :", err);
     }
-    return {};
+    return { labels: {}, etag: null };
   },
 
   /** Appelé par app.js avec les entités jointes (seuls les genres « tunnel » et « station » servent). */
@@ -147,13 +153,12 @@ const AMGT4CEM_Interstation = {
   },
 
   /**
-   * Enregistre l'ensemble des définitions dans le dépôt, via le relais (data/plans-patrimoine/etiquettes-troncons.json).
+   * Enregistre l'ensemble des définitions dans R2 (droit « plans »).
    * @param {Object} labels - { "numéro#rang": { x, y, tunnel } }, x/y en Lambert 72, tunnel = id du référentiel (étiquettes SANS définition : absentes)
-   * @param {string} adminCode - code administrateur attendu par le relais
    */
-  async saveOverrides(labels, adminCode) {
-    const sorted = Object.fromEntries(Object.keys(labels).sort().map((k) => [k, labels[k]])); // clés triées : pas de commit sans changement réel
-    await AMGT4CEM_PeLabelAnchors.putToRelay(AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl, 'shared/plans-patrimoine/etiquettes-troncons', { version: 1, crs: 'EPSG:31370', labels: sorted }, adminCode);
+  async saveOverrides(labels) {
+    const sorted = Object.fromEntries(Object.keys(labels).sort().map((k) => [k, labels[k]]));
+    this._etag = await AMGT4CEM_Stockage.ecrireEtiquettes('numeros-interstation', { labels: sorted, etagBase: this._etag });
     this._overrides = JSON.parse(JSON.stringify(labels));
   },
 

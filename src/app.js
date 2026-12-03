@@ -110,6 +110,44 @@
     },
   });
 
+  // Adresse ?page=carto&etiquettes=1 (Réglages > Adaptations de plans) : mode édition des étiquettes de planche et de tronçon.
+  if (AMGT4CEM_Router && AMGT4CEM_Router.params && AMGT4CEM_Router.params.get('etiquettes')) ouvrirEtiquettes();
+
+  /**
+   * Affiche les couches nécessaires, charge le plugin src/peLabelEditor/ et prépare le retour : à la sortie, les couches
+   * cochées pour l'occasion sont décochées et l'on revient à Adaptations de plans.
+   */
+  function ouvrirEtiquettes() {
+    const s = AMGT4CEM_Auth.session();
+    if (!s || !AMGT4CEM_Auth.aDroit('plans', s)) {
+      showLoadError('L\'édition des étiquettes est réservée aux comptes connectés disposant du droit « plans ».');
+      return;
+    }
+    const remettre = [];
+    for (const id of ['plans-ensemble-500e', 'numero-interstation']) {
+      if (!AMGT4CEM_PatrimoineSelectionStore.getSelection()[id]) {
+        AMGT4CEM_PatrimoineSelectionStore.toggle(id);
+        remettre.push(() => AMGT4CEM_PatrimoineSelectionStore.toggle(id));
+      }
+    }
+    for (const id of ['amgt-layer-ditp-diov', 'amgt-layer-patrimoine']) {
+      const c = document.getElementById(id);
+      if (c && !c.checked) { c.click(); remettre.push(() => c.click()); }
+    }
+    window.AMGT4CEM_EtiquettesCarte = map;
+    window.AMGT4CEM_EtiquettesQuitter = () => {
+      for (const f of remettre) f();
+      try { sessionStorage.setItem('amgt4cem.reglages.plans', String(Date.now())); } catch (e) { /* la liste des réglages s'ouvrira */ }
+      location.assign(AMGT4CEM_Router.url('reglages'));
+    };
+    const base = './src/peLabelEditor/';
+    document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${base}pe-label-editor.css` }));
+    const script = document.createElement('script');
+    script.src = `${base}pe-label-editor.js`;
+    script.onerror = () => showLoadError('Impossible de charger l\'outil d\'édition des étiquettes.');
+    document.body.appendChild(script);
+  }
+
   /** Message bloquant (bandeau) : les données ne se lisent que servies par HTTP. */
   function showLoadError(message) {
     const banner = document.getElementById('amgt-load-error');

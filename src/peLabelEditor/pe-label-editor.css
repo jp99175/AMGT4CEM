@@ -1,135 +1,8 @@
 /**
- * Styles du plugin "pe-label-editor". Espace de noms `amgt-ple-*` (Plugin
- * Label Editor) volontairement distinct des classes `amgt-*` de l'appli,
- * pour ne jamais entrer en collision avec style.css — ce plugin n'importe
- * ni ne dépend d'aucune règle de l'appli hôte.
+ * Styles du plugin "pe-label-editor" (classes `amgt-ple-*`). Le bandeau et la barre du bas sont positionnés dans le corps
+ * de page, qui s'arrête au-dessus de la barre de navigation (src/nav/nav.css).
  */
 
-.amgt-ple-toggle-btn {
-  position: fixed;
-  right: 12px;
-  bottom: 64px; /* au-dessus de l'attribution et du repère BUILD, qu'il ne doit pas masquer */
-  z-index: 10000;
-  padding: 8px 14px;
-  font: 14px/1.2 sans-serif;
-  background: #fff;
-  border: 1px solid #999;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-  cursor: pointer;
-}
-
-.amgt-ple-toggle-btn.amgt-ple-active {
-  background: #ff7f00;
-  color: #fff;
-  border-color: #cc6600;
-}
-
-.amgt-ple-panel {
-  position: fixed;
-  right: 12px;
-  bottom: 108px;
-  z-index: 10000;
-  width: 300px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 170px);
-  overflow-y: auto;
-  padding: 12px 14px;
-  font: 13px/1.4 sans-serif;
-  background: #fff;
-  border: 1px solid #999;
-  border-radius: 6px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-}
-
-.amgt-ple-panel h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.amgt-ple-panel p {
-  margin: 0 0 8px;
-  color: #444;
-}
-
-.amgt-ple-panel .amgt-ple-count {
-  margin: 0 0 10px;
-  color: #777;
-  font-size: 12px;
-}
-
-.amgt-ple-panel .amgt-ple-legend {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 4px 0;
-  font-size: 12px;
-  color: #444;
-}
-
-.amgt-ple-panel .amgt-ple-swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex: none;
-}
-
-
-.amgt-ple-panel .amgt-ple-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.amgt-ple-panel button,
-.amgt-ple-panel label.amgt-ple-import-btn {
-  padding: 5px 8px;
-  font: 12px/1.2 sans-serif;
-  background: #f2f2f2;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.amgt-ple-panel button:hover,
-.amgt-ple-panel label.amgt-ple-import-btn:hover {
-  background: #e6e6e6;
-}
-
-.amgt-ple-panel input[type="file"] {
-  display: none;
-}
-
-/* Bulle d'info d'une référence de planche : numéro + icône « déplacer ». */
-.amgt-ple-bubble {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.amgt-ple-move-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  color: #444;
-  background: #f2f2f2;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.amgt-ple-move-btn:hover {
-  color: #fff;
-  background: #ff7f00;
-  border-color: #cc6600;
-}
-
-/* Les 8 points de référence, posés DANS le texte (ils tournent et grossissent avec lui). */
 .amgt-ple-dot {
   position: absolute;
   width: 11px;
@@ -213,187 +86,100 @@
 }
 
 /* Panneau des 4 étapes. */
-.amgt-ple-panel .amgt-ple-steps,
-.amgt-ple-bar .amgt-ple-steps {
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.amgt-ple-panel .amgt-ple-steps li,
-.amgt-ple-bar .amgt-ple-steps li {
-  display: block;
-  padding: 4px 6px;
-  margin: 2px 0;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.amgt-ple-panel .amgt-ple-steps li b,
-.amgt-ple-bar .amgt-ple-steps li b {
-  display: block;
-  font-weight: 600;
-}
-
-.amgt-ple-panel .amgt-ple-steps li span,
-.amgt-ple-bar .amgt-ple-steps li span {
-  color: #2a7a2a;
-  font-size: 12px;
-}
-
-.amgt-ple-panel .amgt-ple-steps li em,
-.amgt-ple-bar .amgt-ple-steps li em {
-  display: block;
-  color: #555;
-  font-size: 12px;
-  font-style: normal;
-}
-
-.amgt-ple-panel .amgt-ple-steps li.amgt-ple-active,
-.amgt-ple-bar .amgt-ple-steps li.amgt-ple-active {
-  background: #fff3e6;
-  border-color: #ff7f00;
-}
-
-.amgt-ple-panel .amgt-ple-result,
-.amgt-ple-bar .amgt-ple-result {
-  font-size: 12px;
-  color: #333;
-}
-
-.amgt-ple-panel .amgt-ple-flash,
-.amgt-ple-bar .amgt-ple-flash {
-  padding: 4px 6px;
-  font-size: 12px;
-  color: #8a1f11;
-  background: #fde8e4;
-  border-radius: 4px;
-}
-
-.amgt-ple-panel button.amgt-ple-primary {
-  color: #fff;
-  background: #ff7f00;
-  border-color: #cc6600;
-}
-
-.amgt-ple-panel button.amgt-ple-primary:hover {
-  background: #e67300;
-}
-
-.amgt-ple-panel button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-/* Étiquette de tronçon sélectionnée (mode tronçons) : contour pointillé autour du texte. */
+/* Étiquette sélectionnée : contour pointillé autour du texte. */
 .amgt-scaled-text.amgt-ple-selected {
   outline: 2px dashed #8e24aa;
   outline-offset: 4px;
 }
 
 /* Texte modifiable : surbrillance au survol (mode édition). */
-.amgt-scaled-text.amgt-ple-editable:hover {
-  background: rgba(255, 214, 0, 0.5);
-  border-radius: 3px;
+@media (hover: hover) {
+  .amgt-scaled-text.amgt-ple-editable:hover {
+    background: rgba(255, 214, 0, 0.5);
+    border-radius: 3px;
+  }
 }
 
-/* Modifications non enregistrées : le bouton « ✥ Mode édition » le signale. */
-.amgt-ple-toggle-btn.amgt-ple-dirty {
-  border-color: #d32f2f;
-  box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.55);
-}
+/* En mode édition : boutons ronds de la carte masqués, mentions du bas relevées au-dessus de la barre. */
+html.amgt-mode-etiquettes #amgt-toolbar,
+html.amgt-mode-etiquettes #amgt-map-menu,
+html.amgt-mode-etiquettes .amgt-couches-logo,
+html.amgt-mode-etiquettes .amgt-btn { display: none !important; }
+html.amgt-mode-etiquettes .leaflet-bottom { bottom: 108px; }
+html.amgt-mode-etiquettes .leaflet-top { top: 150px; }
 
-.amgt-ple-panel .amgt-ple-help {
-  margin: 0 0 8px;
-  padding-left: 18px;
-  font-size: 12px;
-  color: #444;
-}
-
-/* Étape en cours : en haut à gauche, sous le menu carte (barre d'outils de l'appli : top 10 px). */
-.amgt-ple-bar {
-  position: fixed;
-  top: 56px;
-  left: 10px;
-  z-index: 999;
-  width: 340px;
-  max-width: calc(100vw - 20px);
-  padding: 8px 10px;
-  font: 12px/1.35 sans-serif;
+.amgt-ple-bar,
+.amgt-ple-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  box-sizing: border-box;
+  font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1f2933;
   background: #fff;
-  border: 1px solid #999;
-  border-radius: 6px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
 }
 
-.amgt-ple-bar[hidden] {
-  display: none;
+@media (min-width: 700px) {
+  .amgt-ple-bar, .amgt-ple-dock { right: auto; width: 420px; border-right: 1px solid #cbd2d9; }
 }
 
-.amgt-ple-bar-title {
-  margin: 0 0 6px;
-  font-size: 14px;
+.amgt-ple-bar {
+  top: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid #cbd2d9;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
 }
 
-.amgt-ple-bar .amgt-ple-result,
-.amgt-ple-bar .amgt-ple-flash {
-  margin: 0 0 8px;
-}
+.amgt-ple-bar-tete { display: flex; align-items: center; gap: 8px; }
+.amgt-ple-bar-title { flex: 1; margin: 0; font-size: 15px; color: #0b5c75; }
+.amgt-ple-bar p { margin: 4px 0 0; }
+.amgt-ple-bar .amgt-ple-result { color: #52606d; font-size: 13px; }
+.amgt-ple-bar .amgt-ple-result:empty, .amgt-ple-bar .amgt-ple-flash[hidden] { display: none; }
+.amgt-ple-bar .amgt-ple-flash { padding: 6px 8px; background: #fff4e5; border-radius: 6px; font-size: 13px; }
 
-.amgt-ple-bar .amgt-ple-result:empty {
-  display: none;
-}
+.amgt-ple-bar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.amgt-ple-bar-plus { grid-column: 1 / -1; display: flex; gap: 6px; }
+.amgt-ple-bar-plus > button { flex: 1; }
+.amgt-ple-bar-plus:not(:has(button:not([hidden]))) { display: none; }
+.amgt-ple-bar-actions[hidden], .amgt-ple-bar-actions button[hidden] { display: none; }
 
-.amgt-ple-bar .amgt-ple-flash[hidden] {
-  display: none;
-}
-
-.amgt-ple-bar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.amgt-ple-bar-actions button {
-  padding: 5px 8px;
-  font: 12px/1.2 sans-serif;
-  background: #f2f2f2;
-  border: 1px solid #bbb;
-  border-radius: 4px;
+.amgt-ple-bar-actions button,
+.amgt-ple-modal-box button,
+.amgt-ple-dock button,
+.amgt-ple-addmenu button {
+  min-height: 40px;
+  padding: 6px 8px;
+  font: 14px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #0b5c75;
+  background: #fff;
+  border: 1px solid #0b5c75;
+  border-radius: 8px;
   cursor: pointer;
 }
 
-.amgt-ple-bar-actions button:hover {
-  background: #e6e6e6;
+.amgt-ple-bar-plus > button { min-height: 34px; font-size: 13px; border-color: #cbd2d9; }
+
+.amgt-ple-bar-actions button.amgt-ple-primary,
+.amgt-ple-modal-box button.amgt-ple-primary { color: #fff; background: #0b5c75; }
+
+.amgt-ple-bar button:disabled,
+.amgt-ple-dock button:disabled { opacity: 0.4; cursor: default; }
+
+.amgt-ple-bar button.amgt-ple-aide { display: flex; padding: 4px; color: #0b5c75; background: none; border: 0; cursor: pointer; }
+
+.amgt-ple-dock {
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid #cbd2d9;
 }
 
-.amgt-ple-bar-actions button[hidden] {
-  display: none;
-}
+.amgt-ple-dock button { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.amgt-ple-dock button.amgt-ple-a-enregistrer { border-width: 2px; font-weight: 600; }
 
-.amgt-ple-bar-actions button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.amgt-ple-bar-actions button.amgt-ple-primary {
-  color: #fff;
-  background: #ff7f00;
-  border-color: #cc6600;
-}
-
-/* Boutons à icône seule du panneau (enregistrer, annuler) : carrés, grisés quand ils ne servent à rien. */
-.amgt-ple-panel button.amgt-ple-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 30px;
-  padding: 0;
-}
-
-/* Boîte de saisie du code administrateur (réinitialisation globale). */
 .amgt-ple-modal {
   position: fixed;
   inset: 0;
@@ -405,52 +191,26 @@
 }
 
 .amgt-ple-modal-box {
-  width: 320px;
+  width: 340px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  box-sizing: border-box;
   padding: 14px 16px;
-  font: 13px/1.4 sans-serif;
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   background: #fff;
-  border: 1px solid #999;
-  border-radius: 6px;
+  border-radius: 10px;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-.amgt-ple-modal-box p {
-  margin: 0 0 10px;
-  color: #333;
-}
+.amgt-ple-modal-box p { margin: 0 0 10px; color: #1f2933; }
+.amgt-ple-modal-box input { box-sizing: border-box; width: 100%; padding: 9px 10px; font: 16px system-ui, sans-serif; border: 1px solid #9aa5b1; border-radius: 6px; }
+.amgt-ple-modal-box .amgt-ple-actions { display: flex; gap: 6px; margin-top: 10px; }
+.amgt-ple-modal-box .amgt-ple-actions button { flex: 1; }
+.amgt-ple-modal-box .amgt-ple-modal-error { margin: 6px 0 0; color: #8a1f11; }
+.amgt-ple-modal-error[hidden] { display: none; }
 
-.amgt-ple-modal-box input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 6px 8px;
-  font: 14px sans-serif;
-  border: 1px solid #999;
-  border-radius: 4px;
-}
-
-.amgt-ple-modal-box .amgt-ple-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.amgt-ple-modal-box button {
-  padding: 5px 10px;
-  font: 12px/1.2 sans-serif;
-  background: #f2f2f2;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.amgt-ple-modal-box button.amgt-ple-primary {
-  color: #fff;
-  background: #ff7f00;
-  border-color: #cc6600;
-}
-
-/* Menu « ✚ Ajouter un élément » : sous le bouton de la barre d'outils. */
+/* Menu « Ajouter » : au-dessus de la barre du bas. */
 .amgt-ple-addmenu {
   position: fixed;
   z-index: 1001;
@@ -458,31 +218,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 6px;
+  box-sizing: content-box;
   background: #fff;
-  border: 1px solid #999;
-  border-radius: 6px;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-}
-
-.amgt-ple-addmenu button {
-  padding: 7px 10px;
-  font: 13px/1.2 sans-serif;
-  text-align: left;
-  background: #f2f2f2;
-  border: 1px solid #bbb;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.amgt-ple-addmenu button:hover {
-  background: #ffe2c2;
-}
-
-.amgt-ple-modal-box .amgt-ple-modal-error {
-  margin: 6px 0 0;
-  color: #8a1f11;
-}
-
-.amgt-ple-modal-error[hidden] {
-  display: none;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
 }

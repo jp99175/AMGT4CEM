@@ -12,6 +12,9 @@
  *   AMGT4CEM_Stockage.ecrireAttributs(nom, changements)   lot B : écrit des lignes d'attributs dans R2 (droit « attributs »)
  *   AMGT4CEM_Stockage.actualiser()       relit l'état du serveur (source, versions) ; renvoie l'état ou null
  *
+ * Étiquettes et repères des plans : pour un compte connecté, lus dans R2 dès qu'ils y sont (indépendamment de
+ * l'interrupteur), sinon dans le dépôt ; écrits dans R2 avec le droit « plans » (lireEtiquettes, ecrireEtiquettes).
+ *
  * Lot B : avec la source R2, les écrans d'attributs écrivent dans R2 (ecrireAttributs) et non plus dans le dépôt par le relais.
  * L'écriture du shapefile dans R2 viendra avec le lot C.
  */
@@ -123,6 +126,40 @@ const AMGT4CEM_Stockage = {
       return await AMGT4CEM_Auth.call(`/geometries/shapefile/${couche}/appliquer`, { method: 'POST', body: corps });
     } catch (err) {
       if (err.data && Array.isArray(err.data.erreurs)) err.message = `${err.message}\n${err.data.erreurs.slice(0, 8).join('\n')}`;
+      throw err;
+    }
+  },
+
+  /**
+   * Étiquettes ou repères des plans (`nom` : 'reperes-planches', 'numeros-interstation', 'reperes-troncons') :
+   * { data, etag, r2 }. R2 pour un compte connecté ; sinon, ou si R2 n'a pas le fichier ou ne répond pas en 8 s, le dépôt
+   * (`urlDepot`). `etag` (version de départ pour ecrireEtiquettes) vaut null quand la lecture vient du dépôt.
+   */
+  async lireEtiquettes(nom, urlDepot) {
+    const s = this._session();
+    if (s && this._serveur()) {
+      const stop = new AbortController();
+      const delai = setTimeout(() => stop.abort(), 8000);
+      try {
+        const r = await fetch(`${this._serveur()}/etiquettes/${nom}`, { cache: 'no-cache', signal: stop.signal, headers: { Authorization: `Bearer ${s.jeton}` } });
+        if (r.ok) return { data: await r.json(), etag: r.headers.get('ETag'), r2: true };
+        if (r.status !== 404) console.warn(`[AMGT4CEM] R2 a refusé les étiquettes ${nom} (HTTP ${r.status}) : lecture du dépôt à la place.`);
+      } catch (err) {
+        console.warn(`[AMGT4CEM] R2 injoignable pour les étiquettes ${nom} : lecture du dépôt à la place.`);
+      } finally { clearTimeout(delai); }
+    }
+    const r = await fetch(urlDepot, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`Lecture impossible (${urlDepot}, HTTP ${r.status}).`);
+    return { data: await r.json(), etag: null, r2: false };
+  },
+
+  /** Écrit des étiquettes dans R2 (droit « plans ») ; `corps` : { labels, etagBase } ou { features }. Renvoie la nouvelle version (etag). */
+  async ecrireEtiquettes(nom, corps) {
+    if (!this._session() || !this._serveur()) throw new Error('Enregistrement impossible : reconnectez-vous.');
+    try {
+      return (await AMGT4CEM_Auth.call(`/etiquettes/${nom}`, { method: 'POST', body: corps })).etag;
+    } catch (err) {
+      if (err.status === 404) err.message = 'Le serveur ne sait pas encore enregistrer les étiquettes (mise à jour du serveur de dépôt en attente).';
       throw err;
     }
   },

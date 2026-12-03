@@ -28,6 +28,12 @@
  *   POST /geometries/shapefile/<couche>/controler (plans)  contrôle zone par zone (contour, recoupement, genre, nom, doublon), sans écriture
  *   POST /geometries/shapefile/<couche>/appliquer (plans)  lot C partie 2 : zones vers le shapefile (↓) et objets retirés vers les zones (↑)
  *
+ * Étiquettes et repères des plans (03/12/2026), <nom> : reperes-planches, numeros-interstation, reperes-troncons,
+ * rangés dans prive/attributs/<nom>.json (anciennes versions : prive/attributs/archive/<nom>/) :
+ *   GET  /etiquettes/<nom>                             tout compte connecté, ETag, 304 ; 404 tant que rien n'y a été écrit
+ *   POST /etiquettes/<nom>             (plans)         { labels, etagBase } ; etagBase = version lue, null = le fichier ne doit pas encore exister
+ *   POST /etiquettes/reperes-troncons  (plans)         { features } : chargement initial seulement (aucun éditeur pour ces repères)
+ *
  * Lot B (écriture des attributs) : le client n'envoie que les lignes modifiées, chacune avec ses anciennes valeurs (`avant`)
  * et les nouvelles (`apres`, `null` = champ retiré). Le serveur relit le fichier, refuse tout si une ligne n'est plus dans l'état
  * `avant` (conflit par ligne), applique, copie l'ancienne version dans prive/attributs/archive/<nom>/, écrit avec If-Match
@@ -51,6 +57,9 @@ const EXTENSIONS = ['shp', 'shx', 'dbf', 'prj', 'cpg'];
 const OBLIGATOIRES = ['shp', 'shx', 'dbf', 'prj'];
 const ATTRIBUTS = ['ditp-diov', 'plans-patrimoine'];
 const SOURCE_KEY = 'prive/referentiels/source-donnees.json';
+const ETIQUETTES = ['reperes-planches', 'numeros-interstation'];
+const REPERES = 'reperes-troncons';
+const MAX_ETIQUETTES = 5000;
 const TYPES = { shp: 'application/octet-stream', shx: 'application/octet-stream', dbf: 'application/octet-stream', prj: 'text/plain; charset=utf-8', cpg: 'text/plain; charset=utf-8' };
 
 export const cleCourant = (couche) => `prive/geometries/shapefile/${couche}/courant.json`;
@@ -142,6 +151,37 @@ function champValide(cle, v) {
   if (typeof v !== 'string') throw new Error(`${cle} : texte attendu.`);
   if (v.length > (cle === 'genre' || cle === 'sheet_ref' ? 40 : 200)) throw new Error(`${cle} : texte trop long.`);
   return v;
+}
+
+const POINTS_TEXTE = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
+const nombreFini = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e7;
+const point = (v) => Array.isArray(v) && v.length === 2 && v.every(nombreFini);
+
+/** Contrôle de forme des étiquettes { clé: définition } ; renvoie les définitions nettoyées (champs connus seulement) ou lève une Error lisible. */
+export function controlerEtiquettes(nom, labels) {
+  if (!labels || typeof labels !== 'object' || Array.isArray(labels)) throw new Error('Étiquettes attendues sous la forme { clé: définition }.');
+  const cles = Object.keys(labels);
+  if (!cles.length) throw new Error('Aucune étiquette : un fichier vide n\'est pas enregistré.');
+  if (cles.length > MAX_ETIQUETTES) throw new Error(`Trop d'étiquettes (${MAX_ETIQUETTES} au plus).`);
+  const out = {};
+  for (const cle of cles.sort()) {
+    if (!/^[0-9A-Za-z._-]{1,40}#\d{1,3}$/.test(cle)) throw new Error(`Clé d'étiquette invalide : ${cle.slice(0, 60)}.`);
+    const d = labels[cle] || {};
+    if (nom === 'numeros-interstation') {
+      if (!nombreFini(d.x) || !nombreFini(d.y) || typeof d.tunnel !== 'string' || !/^[0-9A-Za-z_-]{1,20}$/.test(d.tunnel)) throw new Error(`Étiquette ${cle} : position ou tronçon invalide.`);
+      out[cle] = { x: d.x, y: d.y, tunnel: d.tunnel };
+    } else {
+      if (!POINTS_TEXTE.includes(d.r1) || !point(d.a1)) throw new Error(`Étiquette ${cle} : point de référence ou ancrage invalide.`);
+      const o = { r1: d.r1, a1: d.a1 };
+      if (d.r2 !== undefined || d.a2 !== undefined) {
+        if (!POINTS_TEXTE.includes(d.r2) || !point(d.a2)) throw new Error(`Étiquette ${cle} : second point invalide.`);
+        o.r2 = d.r2; o.a2 = d.a2;
+      }
+      if (typeof d.ref === 'string' && d.ref.length <= 40) o.ref = d.ref;
+      out[cle] = o;
+    }
+  }
+  return out;
 }
 
 /** Noms des archives à garder : les `n` plus récentes, la plus récente de chaque mois, et (si `avecOrigine`) la plus ancienne. `noms` = noms de version triables. */
@@ -491,6 +531,26 @@ export function creerRoutesGeometries(ctx) {
     throw new HttpError(409, 'Les zones sont modifiées en continu par d\'autres écritures ; réessayez dans un instant.');
   }
 
+  /** Écrit un fichier d'étiquettes (archive de l'ancien, écriture conditionnelle, purge). `etagBase` null : création seulement. Renvoie la nouvelle version. */
+  async function ecrireEtiquettes(env, nom, contenu, etagBase) {
+    const cle = cleAttributs(nom);
+    const conflit = 'Les étiquettes ont été modifiées par quelqu\'un d\'autre depuis votre lecture : rien n\'a été enregistré. Rechargez la page.';
+    const nu = (e) => String(e).replace(/^W\//, '');
+    const o = await env.DEPOTS.get(cle);
+    if (o ? !etagBase || nu(o.httpEtag) !== nu(etagBase) : !!etagBase) throw new HttpError(409, conflit);
+    let cleArchive = null;
+    if (o) {
+      let version = nomVersion();
+      for (let n = 2; await env.DEPOTS.head(`${prefixeArchives(nom)}${version}.json`); n++) version = `${nomVersion()}_${n}`;
+      cleArchive = `${prefixeArchives(nom)}${version}.json`;
+      await env.DEPOTS.put(cleArchive, await o.text(), { httpMetadata: { contentType: 'application/json' } });
+    }
+    const ecrit = await env.DEPOTS.put(cle, JSON.stringify(contenu), { httpMetadata: { contentType: 'application/json' }, onlyIf: o ? { etagMatches: o.etag } : { etagDoesNotMatch: '*' } });
+    if (!ecrit) { if (cleArchive) await env.DEPOTS.delete(cleArchive); throw new HttpError(409, conflit); }
+    if (cleArchive) await purgerArchives(env, nom);
+    return ecrit.httpEtag;
+  }
+
   /** Contrôle de forme d'un fichier de zones { lieux: { SLUG: { nom, ... } } } ; renvoie la liste des problèmes. */
   function controlerLieux(lieux) {
     if (!lieux || typeof lieux !== 'object' || Array.isArray(lieux)) return ['Les zones doivent former un objet { identifiant: zone }.'];
@@ -675,7 +735,32 @@ export function creerRoutesGeometries(ctx) {
 
   return async function routeGeometries(request, env, url) {
     const p = url.pathname;
-    if (!p.startsWith('/geometries/') && !p.startsWith('/attributs/')) return null;
+    if (!p.startsWith('/geometries/') && !p.startsWith('/attributs/') && !p.startsWith('/etiquettes/')) return null;
+
+    // ---- étiquettes et repères des plans : lecture par tout compte connecté, écriture avec le droit « plans »
+    const mEti = /^\/etiquettes\/([a-z-]+)$/.exec(p);
+    if (mEti) {
+      const nom = mEti[1];
+      if (!ETIQUETTES.includes(nom) && nom !== REPERES) throw new HttpError(404, 'Étiquettes inconnues.');
+      if (request.method === 'GET') {
+        await intervenantCourant(request, env);
+        return servir(request, env, cleAttributs(nom), 'application/json; charset=utf-8');
+      }
+      if (request.method !== 'POST') return null;
+      const u = await exigerDroit(request, env, 'plans');
+      const d = await lireJson(request);
+      const entete = { date: new Date().toISOString(), modifiePar: u.matricule };
+      if (nom === REPERES) {
+        if (!Array.isArray(d.features) || !d.features.length || d.features.length > MAX_ETIQUETTES) throw new HttpError(400, 'Repères attendus sous la forme { features: [...] }.');
+        const etag = await ecrireEtiquettes(env, nom, { type: 'FeatureCollection', features: d.features, ...entete }, null);
+        return { status: 200, body: { etag, entrees: d.features.length } };
+      }
+      let labels;
+      try { labels = controlerEtiquettes(nom, d.labels); } catch (err) { throw new HttpError(400, err.message); }
+      if (d.etagBase !== null && typeof d.etagBase !== 'string') throw new HttpError(400, 'Version de départ des étiquettes manquante.');
+      const etag = await ecrireEtiquettes(env, nom, { version: 1, crs: 'EPSG:31370', labels, ...entete }, d.etagBase);
+      return { status: 200, body: { etag, entrees: Object.keys(labels).length } };
+    }
 
     // ---- lecture : tout compte connecté
     if (request.method === 'GET') {

@@ -181,34 +181,9 @@ const AMGT4CEM_SettingsPanel = {
     });
   },
 
-  /**
-   * Lance le mode édition des étiquettes (références de planche ET numéros
-   * d'interstation, un seul mode) : affiche les couches « Plans d'ensemble » et
-   * « Numéros interstation » (les étiquettes n'existent à l'écran que si elles
-   * le sont), charge le plugin src/peLabelEditor/ à la demande (une
-   * seule fois), puis ouvre son panneau de suivi (l'aide).
-   */
+  /** Mode édition des étiquettes (aussi ouvert depuis Réglages > Adaptations de plans), voir src/app.js. */
   _launchLabelEditor() {
-    for (const layerId of ['plans-ensemble-500e', 'numero-interstation']) {
-      if (!AMGT4CEM_PatrimoineSelectionStore.getSelection()[layerId]) AMGT4CEM_PatrimoineSelectionStore.toggle(layerId);
-    }
-
-    const open = () => {
-      // Les étiquettes sont ajoutées à la carte de façon asynchrone (patrimoineLayer.refresh) : le plugin les cherche lui-même jusqu'à les trouver.
-      window.AMGT4CEM_PeLabelEditor.open();
-    };
-    if (window.AMGT4CEM_PeLabelEditor) return open();
-
-    const base = './src/peLabelEditor/';
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = `${base}pe-label-editor.css`;
-    document.head.appendChild(css);
-    const script = document.createElement('script');
-    script.src = `${base}pe-label-editor.js`;
-    script.onload = open;
-    script.onerror = () => alert("Impossible de charger l'outil d'édition des étiquettes (src/peLabelEditor/).");
-    document.body.appendChild(script);
+    location.assign(AMGT4CEM_Router.url('carto', { etiquettes: '1' }));
   },
 
   /** Appelé par mapMenu.js pour fermer ce panneau quand l'autre s'ouvre. */

@@ -10,8 +10,8 @@ const AMGT4CEM_Network = {
   /** Repères legacy (triangles + codes de tronçon, sans identifiant) : facultatifs, jamais bloquants. */
   async loadLegacyMarkers() {
     try {
-      const response = await fetch(AMGT4CEM_CONFIG.reperesTronconsLegacyUrl);
-      if (response.ok) return (await response.json()).features || [];
+      const r = await AMGT4CEM_Stockage.lireEtiquettes('reperes-troncons', AMGT4CEM_CONFIG.reperesTronconsLegacyUrl);
+      return r.data.features || [];
     } catch (err) {
       console.warn('[AMGT4CEM] Repères de tronçon (legacy) illisibles, ignorés :', err);
     }
@@ -28,7 +28,8 @@ const AMGT4CEM_Network = {
     // Définitions d'ancrage des références de planche (fichier partagé) : lues en parallèle des
     // géométries, attendues avant la construction des étiquettes. Ne rejette jamais.
     const anchorsReady = AMGT4CEM_PeLabelAnchors.load();
-    const [features, legacy] = await Promise.all([AMGT4CEM_Referentiel.load(), this.loadLegacyMarkers(), anchorsReady]);
+    const [features, legacy] = await Promise.all([AMGT4CEM_Referentiel.load(), this.loadLegacyMarkers(), anchorsReady, AMGT4CEM_Interstation.charger()]);
+    AMGT4CEM_PeLabelAnchors.rattacher(features); // clés des références de planche -> identifiant P
     return this.build(map, features.concat(legacy));
   },
 

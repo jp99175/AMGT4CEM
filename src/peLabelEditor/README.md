@@ -9,59 +9,27 @@
   souligné relié au centre de son tronçon) : déplacer le texte et choisir le
   tronçon auquel il se raccroche (voir « Numéros d'interstation »).
 
-**Geste commun** : au **survol**, l'étiquette modifiable est mise en
-**surbrillance** ; un **premier clic** la **sélectionne**, un **second clic**
-lance sa **modification**. L'**étape en cours** s'affiche en haut à gauche de
-la page, sous le menu carte, limitée à l'**étape en cours** (pas tout le process) : titre de
-l'étiquette, puis l'étape surlignée — titre en gras, « ✓ valeur » en vert si
-elle est déjà renseignée, consigne en gris — avec ses boutons **◀ Retour**, **Suivant ▶**,
-**↺** (position d'origine), **Annuler** (la modification en cours) et
-**✓ Terminer**. Le bouton **✥ Mode édition** (en bas à droite) affiche ou
-masque, à chaque clic, le **panneau de suivi** : aide, compteurs de
-modifications non enregistrées, et trois boutons : **💾** (enregistrer
-planches et tronçons ; grisé tant qu'il n'y a rien à enregistrer), **↶**
-(annuler la dernière opération de la session, une à la fois ; grisé s'il n'y
-en a pas) et **Quitter l'édition**. Pendant une modification, 💾 et ↶ sont grisés. Le bouton
-« ✥ Mode édition » prend un contour rouge tant qu'il reste des modifications
-non enregistrées.
+**Accès** : Réglages > Adaptations de plans > Étiquettes de plans >
+« Modifier les étiquettes de planche et de tronçon » (adresse
+`?page=carto&etiquettes=1`). Droit **plans** exigé ; aucun code.
 
-Le plugin lui-même vit dans ce dossier. L'affichage des définitions
-enregistrées (ancrage, orientation) est fait par l'application
-(`src/scaledText.js`, `src/peLabelAnchors.js`, `src/ditpDiovLayer.js`) : sans le
-plugin, les visiteurs voient le résultat ; seul l'enregistrement exige le
-plugin et le relais.
+**Écran** (03/12/2026) : en haut, le bandeau de l'étape en cours (titre,
+consigne, **?** pour l'aide, **Annuler** et **Suivant** / **Terminer**, puis
+**Retour**, **Position d'origine** et **Supprimer** quand ils servent) ; en
+bas, **Enregistrer**, **Défaire**, **Ajouter**, **Quitter**. Les boutons ronds
+de la carte sont masqués. Les couches « Plans d'ensemble » et « Numéros
+interstation » sont affichées d'office, et remises comme avant à la sortie.
 
-**Réservé aux administrateurs (à terme).** La modification n'est destinée
-qu'aux administrateurs, en mode « édition » : ce plugin n'est chargé que par
-sa propre page de lancement ou à la demande depuis les paramètres, et
-`isAdmin()` (début de `pe-label-editor.js`) est le point de branchement prévu
-pour le contrôle d'accès réel — il masque les commandes quand il renvoie
-`false`. Il renvoie `true` pour l'instant.
+**Geste commun** : un **premier toucher** (ou clic) sélectionne l'étiquette, le
+**second** lance sa modification.
 
-## Utilisation
-
-**Infobulles désactivées** : tant que le plugin est chargé (mode édition), les
-infobulles de l'application (planches, stations, points, UrbIS Topo) ne
-s'ouvrent plus, pour ne pas gêner le choix des points. Elles reviennent à la
-sortie (**Quitter l'édition**).
-
-**Depuis l'application** : ⚙ Paramètres > onglet **Données** > **✥ Mode
-édition**. Cela affiche les couches « Plans d'ensemble » et « Numéros
-interstation », charge ce plugin à la demande (une seule fois) et ouvre le
-panneau de suivi (l'aide) ; **Quitter l'édition** (dans ce panneau) recharge la
-page et revient au mode normal. La couleur des étiquettes repositionnées
-(ci-dessous) n'apparaît que dans ce mode.
-
-Le site doit être servi en http(s).
+**Infobulles désactivées** pendant l'édition (elles reviennent à la sortie).
 
 ## Références de planche
 
-1. Afficher la couche **Plans d'ensemble (1/500e)** (menu ☰ Carte → Plans
-   patrimoine).
-2. **Survoler** le texte d'une référence (il s'illumine), **cliquer** pour la
-   sélectionner (« Planche 1000-236 — sélectionné » en haut à gauche), puis
-   **cliquer à nouveau** : la modification de CETTE étiquette commence, en
-   quatre étapes (la barre indique l'étape en cours et sa consigne) :
+1. Ouvrir le mode édition (voir ci-dessus).
+2. Toucher le texte d'une référence pour la sélectionner, puis le toucher à
+   nouveau : la modification commence, en quatre étapes :
    1. **Point de référence du texte** : l'un des **8 points** de sa boîte,
       affichés sur le texte — 4 coins et 4 milieux de bord.
    2. **Point d'ancrage sur la planche** : un point remarquable du cadre,
@@ -85,17 +53,10 @@ Le site doit être servi en http(s).
    **alignés** par la **rotation la moins grande** de la boîte de texte
    (valeur absolue minimale depuis l'horizontale : le texte reste lisible,
    jamais à l'envers). Un trait pointillé bleu montre la droite d'alignement.
-3. Boutons de la barre d'étape :
-   - **◀ Retour** : annule le positionnement du dernier point choisi (et
-     revient à son étape) ; sans point choisi, revient à l'étape précédente ;
-   - **Suivant ▶** : étape suivante en **gardant la valeur déjà enregistrée**
-     (les **quatre choix sont indispensables**, y compris l'orientation) ; **choisir
-     un point** (clic sur le texte ou sur le cadre) fait passer **aussi** à
-     l'étape suivante, même si celle-ci a déjà une valeur ;
-   - **↺** : remet l'étiquette dans l'état du début de cette modification ;
-   - **Annuler** : abandonne la modification en cours, aucun changement ;
-   - **✓ Terminer** : garde le positionnement (il faut les **quatre** choix) ;
-     la modification reste à **enregistrer** (💾 du panneau de suivi).
+3. **Suivant** passe à l'étape suivante (choisir un point y passe aussi),
+   **Retour** annule le dernier choix, **Position d'origine** revient à l'état
+   du début, **Annuler** abandonne, **Terminer** (dernière étape) garde le
+   résultat, à enregistrer ensuite.
 
 **Couleur des étiquettes repositionnées.** En mode édition (page du
 plugin), une étiquette repositionnée — au moins les points 1 et 2
@@ -114,98 +75,43 @@ largeur/hauteur ne change pas avec le zoom.
 
 ## Numéros d'interstation
 
-Couche « Numéros interstation » et réseau « Tunnels » affichés. **Survol**
-(surbrillance), **premier clic** (sélection : « Interstation 648 —
-sélectionné »), **second clic** (début de la modification, deux étapes) :
+Deux étapes :
 
-1. **Déplacer le texte, parallèlement au trajet du pointeur** : on appuie
-   **n'importe où sur la carte** (souris, ou **doigt** sur écran tactile) et on
-   glisse ; le texte se déplace du même vecteur que le pointeur, sans qu'il
-   faille le saisir (le doigt ne le cache donc pas). Orientation horizontale ;
-   la ligne de repère suit. La **carte est figée** pendant cette étape (la
-   molette ou le pincement zooment toujours).
-2. **Choisir le tronçon de rattachement** (**Suivant ▶**, la carte est alors
-   libre) : le **survol** d'un tunnel (souris) allume son **axe** (orange épais,
-   avec son milieu) et son contour ; un **clic** ou un **appui sans
-   glissement** (moins de 5 px, y compris au doigt) le choisit. L'axe du
-   tronçon actuel reste affiché en violet pointillé ; sans choix, le tronçon
-   automatique (contour le plus proche) s'applique. La ligne de repère arrive
-   au milieu de l'axe du tronçon choisi.
+1. **Déplacer le texte** : appuyer n'importe où sur la carte (souris ou doigt)
+   et glisser ; le texte suit le même trajet. La carte est figée.
+2. **Choisir le tronçon** (**Suivant**) : toucher un tunnel. L'axe du tronçon
+   actuel est en violet ; sans choix, le tunnel le plus proche s'applique.
 
-**✓ Terminer** garde le résultat (à enregistrer), **Annuler** l'abandonne,
-**↺** remet la position et le tronçon d'origine. Les étiquettes modifiées
-s'affichent dans la couleur opposée, comme les références de planche.
-Enregistrement : `data/plans-patrimoine/etiquettes-troncons.json` (`{ "version": 1, "crs": "EPSG:31370", "labels":
-{ "648#0": { x, y, tunnel } } }` — position en Lambert 72, `id` du tronçon (référentiel)
-du tunnel), route `/shared/plans-patrimoine/etiquettes-troncons` du relais.
+## Supprimer, créer, défaire
 
-## Supprimer et créer des étiquettes
+- **Supprimer** : sélectionner l'étiquette, **Supprimer**, confirmer.
+- **Ajouter** : étiquette de planche (toucher la planche, puis les quatre
+  choix) ou de tronçon (saisir le numéro, puis les deux étapes).
+- **Défaire** annule la dernière opération de la session, une à la fois.
+- Rien n'est partagé avant **Enregistrer**. **Quitter** avertit s'il reste des
+  modifications et revient à Adaptations de plans.
 
-**Source unique** : les JSON de `data/plans-patrimoine/` sont la liste COMPLÈTE des
-étiquettes (planches : 37 ; tronçons : 86 au départ). Créer ou supprimer une
-étiquette revient à ajouter ou retirer une entrée ; les fichiers d'origine
-(`MetroLabels.shp`, `patrimoine-numero-interstation.json` : supprimés ou déplacés dans `data/legacy/`) ne servent plus
-qu'à l'amorçage.
+## Enregistrement (R2)
 
-- **Supprimer** (uniquement en mode édition) : sélectionner l'étiquette
-  (premier clic), puis **🗑** dans la barre, après **confirmation** (pas de code
-  administrateur). Annulable avec ↶ tant que la page n'est pas rechargée ; la
-  suppression n'est partagée qu'après 💾. Une fois enregistrée, l'étiquette reste
-  récupérable dans l'historique Git du dépôt (chaque enregistrement est un commit).
-- **Créer** : en mode édition, le bouton « ✚ Ajouter un point » de la barre
-  d'outils devient **« ✚ Ajouter un élément »** (l'outil de mesure est masqué) et
-  propose :
-  - **Étiquette de planche** : survoler la planche concernée (elle s'illumine) et
-    cliquer ; puis les quatre choix habituels. Une planche peut avoir plusieurs
-    étiquettes (clé `<référence>#<rang>`, premier rang libre) ;
-  - **Étiquette de tronçon** : saisir le numéro (ex. `243-3`) ; l'étiquette
-    apparaît au centre de l'écran, rattachée au tunnel le plus proche ; puis les
-    deux étapes habituelles (déplacer le texte, choisir le tronçon).
+Le serveur de dépôt (`workers/depot`, droit **plans**) écrit :
 
-  **Annuler** pendant une création supprime l'étiquette sans laisser de trace.
+- `prive/attributs/reperes-planches.json` : clé `<identifiant P>#<rang>`,
+  valeur `{ r1, a1, r2, a2, ref }` (Lambert 72) ; le texte affiché est la
+  référence actuelle de la planche, `ref` n'est qu'un secours ;
+- `prive/attributs/numeros-interstation.json` : clé `<numéro>#<rang>`,
+  valeur `{ x, y, tunnel }` ;
+- `prive/attributs/reperes-troncons.json` : triangles des repères de tronçon,
+  copiés au premier enregistrement (pas d'éditeur).
 
-## Annuler
+La version précédente est archivée (`prive/attributs/archive/<nom>/`, même
+règle de conservation que les attributs). Un enregistrement est refusé si
+quelqu'un d'autre a écrit entre-temps.
 
-**↶** annule la dernière opération de la session — modification, création ou
-suppression —, une à la fois. Pas de « tout réinitialiser » : ↶ répété, ou
-« Quitter l'édition » (recharge la page : les modifications non enregistrées
-sont abandonnées après confirmation), couvrent ce besoin.
-
-## Enregistrement dans l'application
-
-Les modifications sont **enregistrées dans l'application**, partagées par
-tous les visiteurs — pas dans le navigateur (rien n'est gardé dans
-`localStorage`). Les références de planche vivent dans
-`data/plans-patrimoine/etiquettes-planches.json` (ancrages en Lambert 72), les
-numéros d'interstation dans `data/plans-patrimoine/etiquettes-troncons.json`
-(dépôt), lus par l'application elle-même
-(`src/peLabelAnchors.js`, `src/interstation.js`) : un visiteur sans le plugin
-voit les étiquettes à leur nouvelle place.
-
-- **💾** (panneau de suivi, bouton **✥ Mode édition**) envoie au
-  relais serveur `workers/relay/` les définitions des planches et/ou des tronçons
-  (seulement celles qui ont changé) ; le relais commit chaque fichier dans le
-  dépôt. Il utilise l'**adresse du relais** et le **code administrateur** des
-  paramètres généraux (⚙ Paramètres > Serveur ; le code est masqué, gardé le
-  temps de l'onglet seulement ; s'il manque, le plugin renvoie vers cet
-  onglet). Les autres visiteurs voient le changement après le redéploiement
-  de GitHub Pages (~1 min).
-- Le panneau indique, pour chaque type, le nombre de modifications **non
-  enregistrées** ; **✓ Terminer** seul applique la modification à l'écran
-  (perdue au rechargement tant qu'elle n'est pas enregistrée).
-- **Le relais est à déployer une fois** (compte Cloudflare gratuit, jeton
-  GitHub) : voir `workers/relay/README.md`, puis renseigner son adresse dans
-  ⚙ Paramètres > Serveur (bouton **Tester** pour vérifier la connexion et le
-  code ; l'adresse est enregistrée sur le serveur comme paramètre général).
-  Tant que ce n'est pas fait, « Enregistrer » affiche un message explicite et
-  n'écrit rien.
-- L'export/import JSON manuel a été retiré de l'interface.
-
-Les anciens réglages locaux (`localStorage`, versions précédentes du plugin)
-ne sont plus lus.
+Les comptes connectés lisent R2 dès que le fichier y est ; sinon, la copie du
+dépôt (`data/plans-patrimoine/`), qui n'est **plus mise à jour**. Hors ligne ou
+si R2 ne répond pas, c'est aussi cette copie qui s'affiche.
 
 ## Fichiers
 
-- `pe-label-editor.css` — styles de la barre d'étape, des points et des panneaux.
-- `pe-label-editor.js` — logique (voir l'en-tête du fichier : principe,
-  calcul des points remarquables, alignement, persistance).
+- `pe-label-editor.css` — styles du bandeau, de la barre du bas et des points.
+- `pe-label-editor.js` — logique (voir l'en-tête du fichier).

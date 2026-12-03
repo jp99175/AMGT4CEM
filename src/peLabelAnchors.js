@@ -1,13 +1,14 @@
 /**
  * Définitions d'ancrage/orientation des références de planche (PE_label),
- * PARTAGÉES : lues dans un fichier du dépôt (data/plans-patrimoine/etiquettes-planches.json,
- * voir config.js `peLabelAnchorsUrl`) et appliquées pour tous les visiteurs, pas
- * propres à un navigateur.
+ * PARTAGÉES : pour un compte connecté, lues dans R2 (prive/attributs/reperes-planches.json) dès qu'elles y sont,
+ * sinon dans la copie du dépôt (data/plans-patrimoine/etiquettes-planches.json, config.js `peLabelAnchorsUrl`),
+ * qui n'est plus mise à jour depuis le 03/12/2026.
  *
- * Format du FICHIER : { "version": 1, "crs": "EPSG:31370", "labels": { "1000-236#0": { r1, a1: [x, y], r2?, a2? } } }
- * — Lambert 72 en mètres (a1/a2, au mm près) ; la clé est "numéro de
- * planche#rang" (le rang distingue deux étiquettes de même numéro, ex.
- * "3000-126#1") ; la signification de r1/a1/r2/a2 est décrite dans scaledText.js.
+ * Format du FICHIER : { "version": 1, "crs": "EPSG:31370", "labels": { "P000157#0": { r1, a1: [x, y], r2?, a2?, ref } } }
+ * — Lambert 72 en mètres (a1/a2, au mm près) ; la clé est "identifiant P de la planche#rang" (le rang distingue deux
+ * étiquettes d'une même planche) et le texte affiché est la référence (sheet_ref) actuelle de la planche, `ref` en
+ * gardant la dernière valeur connue. Les anciennes clés "1000-236#0" (copie du dépôt) sont converties à la lecture
+ * (rattacher) ; la signification de r1/a1/r2/a2 est décrite dans scaledText.js.
  * Ce JSON est la liste COMPLÈTE des
  * références de planche (source unique) : une étiquette absente du fichier n'existe pas.
  *
@@ -15,25 +16,25 @@
  * [lat, lng] (WGS84, l'affichage Leaflet) — la conversion se fait ici, à la lecture
  * (_fromFile) et à l'enregistrement (_toFile), et nulle part ailleurs.
  *
- * Enregistrement (réservé aux administrateurs, voir le plugin
- * src/peLabelEditor/) : un navigateur ne peut pas écrire dans le dépôt
- * (l'API GitHub refuse les requêtes préparatoires CORS, voir README section
- * 6) ; l'écriture passe donc par un petit relais serveur (workers/relay/, à déployer
- * une fois) qui valide la demande et enregistre le fichier dans le dépôt.
- * `peLabelAnchorsRelayUrl` (config.js) vide = enregistrement non configuré.
+ * Enregistrement (droit « plans », voir le plugin src/peLabelEditor/) : par le serveur de dépôt, dans R2, sans code.
+ * Ce module garde aussi les fonctions du relais (workers/relay/) utilisées par d'autres réglages partagés.
  */
 const AMGT4CEM_PeLabelAnchors = {
   _labels: {},
 
+  _refs: {}, // clé -> dernière référence connue (texte de secours si la planche n'en a plus)
+  _planches: {}, // identifiant P -> { ref, ring } (Lambert)
+  _etag: null, // version lue dans R2 (null : lecture dans le dépôt)
+
   /** Charge le fichier partagé. N'échoue jamais : absent/illisible = aucune définition (positions d'origine). */
   async load() {
     try {
-      // no-cache : revalide auprès du serveur (GitHub Pages met les fichiers en cache ~10 min) — réponse 304 peu coûteuse.
-      const response = await fetch(AMGT4CEM_CONFIG.peLabelAnchorsUrl, { cache: 'no-cache' });
-      if (response.ok) {
-        const data = await response.json();
-        this._labels = this._fromFile((data && data.labels) || {});
-      }
+      const r = await AMGT4CEM_Stockage.lireEtiquettes('reperes-planches', AMGT4CEM_CONFIG.peLabelAnchorsUrl);
+      const labels = (r.data && r.data.labels) || {};
+      this._etag = r.etag;
+      this._refs = {};
+      for (const [key, d] of Object.entries(labels)) if (d.ref) this._refs[key] = d.ref;
+      this._labels = this._fromFile(labels);
     } catch (err) {
       console.warn('[AMGT4CEM] Définitions d\'ancrage des étiquettes de planche illisibles, positions d\'origine utilisées :', err);
     }
@@ -49,9 +50,65 @@ const AMGT4CEM_PeLabelAnchors = {
     };
     const out = {};
     for (const [key, d] of Object.entries(labels)) {
-      out[key] = { ...d, a1: toLatLng(d.a1), ...(d.a2 ? { a2: toLatLng(d.a2) } : {}) };
+      const { ref, ...def } = d;
+      out[key] = { ...def, a1: toLatLng(d.a1), ...(d.a2 ? { a2: toLatLng(d.a2) } : {}) };
     }
     return out;
+  },
+
+  /**
+   * Rattache les étiquettes aux planches du référentiel : les anciennes clés « référence#rang » deviennent
+   * « identifiant P#rang ». Deux planches de même référence : celle qui contient l'ancrage. Référence inconnue :
+   * la clé est gardée telle quelle. À appeler après load() et avant la construction des étiquettes.
+   */
+  rattacher(features) {
+    this._planches = {};
+    for (const f of features) {
+      const p = f.properties || {};
+      if (p.genre !== 'planche' || !f.geometry || f.geometry.type !== 'Polygon') continue;
+      this._planches[p.id] = { ref: p.sheet_ref || '', ring: f.geometry.coordinates[0] };
+    }
+    const labels = {};
+    const refs = {};
+    const anciennes = [];
+    for (const [key, def] of Object.entries(this._labels)) {
+      if (/^P\d{6,}#/.test(key)) { labels[key] = def; if (this._refs[key]) refs[key] = this._refs[key]; } else anciennes.push([key, def]);
+    }
+    for (const [key, def] of anciennes.sort((a, b) => a[0].localeCompare(b[0]))) {
+      const code = key.split('#')[0];
+      const memes = Object.keys(this._planches).filter((id) => this._planches[id].ref === code);
+      let id = memes[0];
+      if (memes.length > 1 && Array.isArray(def.a1)) {
+        const { x, y } = AMGT4CEM_CRS.latLngToLambert(L.latLng(def.a1[0], def.a1[1]));
+        id = memes.find((i) => this._dansContour(x, y, this._planches[i].ring)) || id;
+      }
+      let nouvelle = key;
+      if (id) {
+        let rang = 0;
+        while (labels[`${id}#${rang}`]) rang++;
+        nouvelle = `${id}#${rang}`;
+      }
+      labels[nouvelle] = def;
+      refs[nouvelle] = code;
+    }
+    this._labels = labels;
+    this._refs = refs;
+  },
+
+  _dansContour(x, y, ring) {
+    let dedans = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i];
+      const [xj, yj] = ring[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dedans = !dedans;
+    }
+    return dedans;
+  },
+
+  /** Texte d'une étiquette : référence actuelle de sa planche, sinon la dernière connue, sinon le début de la clé. */
+  texte(key) {
+    const id = key.split('#')[0];
+    return (this._planches[id] && this._planches[id].ref) || this._refs[key] || id;
   },
 
   /** Interne -> fichier : a1/a2 en Lambert [x, y] au mm, clés triées (un enregistrement sans changement ne crée pas de commit). */
@@ -63,7 +120,7 @@ const AMGT4CEM_PeLabelAnchors = {
     const out = {};
     for (const key of Object.keys(labels).sort()) {
       const d = labels[key];
-      out[key] = { r1: d.r1, a1: toLambert(d.a1), ...(d.r2 && d.a2 ? { r2: d.r2, a2: toLambert(d.a2) } : {}) };
+      out[key] = { r1: d.r1, a1: toLambert(d.a1), ...(d.r2 && d.a2 ? { r2: d.r2, a2: toLambert(d.a2) } : {}), ref: this.texte(key).slice(0, 40) };
     }
     return out;
   },
@@ -75,10 +132,6 @@ const AMGT4CEM_PeLabelAnchors = {
   /** Copie des définitions actuellement enregistrées (état de référence pour détecter les modifications). */
   all() {
     return JSON.parse(JSON.stringify(this._labels));
-  },
-
-  isSaveConfigured() {
-    return !!AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl;
   },
 
   /**
@@ -163,13 +216,12 @@ const AMGT4CEM_PeLabelAnchors = {
   },
 
   /**
-   * Enregistre l'ensemble des définitions dans le dépôt, via le relais (adresse : paramètres généraux).
+   * Enregistre l'ensemble des définitions dans R2 (droit « plans »).
    * @param {Object} labels - { clé: { r1, a1, r2?, a2? } } au format interne (a1/a2 en [lat, lng]) ; étiquettes SANS définition : absentes
-   * @param {string} adminCode - code administrateur attendu par le relais
    * @returns {Promise<void>} rejetée avec un Error au message lisible en cas d'échec
    */
-  async save(labels, adminCode) {
-    await this.putToRelay(AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl, 'shared/plans-patrimoine/etiquettes-planches', { version: 1, crs: 'EPSG:31370', labels: this._toFile(labels) }, adminCode);
+  async save(labels) {
+    this._etag = await AMGT4CEM_Stockage.ecrireEtiquettes('reperes-planches', { labels: this._toFile(labels), etagBase: this._etag });
     this._labels = JSON.parse(JSON.stringify(labels));
   },
 

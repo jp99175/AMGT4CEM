@@ -155,7 +155,7 @@ const AMGT4CEM_DitpDiovLayer = {
         });
       }
       if (type === 'MT') polygon._amgtTunnelId = props.id; // voir interstation.js / plugin pe-label-editor
-      if (type === 'PE') polygon._amgtSheetRef = props.sheet_ref || ''; // plugin pe-label-editor : planche choisie pour une nouvelle étiquette
+      if (type === 'PE') { polygon._amgtSheetRef = props.sheet_ref || ''; polygon._amgtPlancheId = props.id; } // plugin pe-label-editor : planche choisie pour une nouvelle étiquette
       polygon.addTo(layersByType[type]);
       bounds.extend(polygon.getBounds());
 
@@ -189,12 +189,12 @@ const AMGT4CEM_DitpDiovLayer = {
   // ---- Références de planche : création / suppression à l'exécution (plugin pe-label-editor) ------
 
   /**
-   * Texte « référence de planche » (clé « 1000-236#0 » : référence, rang). Sans définition (étiquette en cours
+   * Texte « référence de planche » (clé « P000157#0 » : identifiant de la planche, rang). Sans définition (étiquette en cours
    * de création), le texte est posé en `at` (L.LatLng), le temps de choisir ses points.
    */
   createPeLabel(key, def, at) {
     const style = AMGT4CEM_LABEL_STYLES.PE_label;
-    const marker = AMGT4CEM_ScaledText.createMarker(at || L.latLng(def.a1), key.split('#')[0], {
+    const marker = AMGT4CEM_ScaledText.createMarker(at || L.latLng(def.a1), AMGT4CEM_PeLabelAnchors.texte(key), {
       color: style.color,
       heightMeters: style.heightMeters,
       def: def && def.r1 && def.a1 ? def : undefined,
@@ -219,7 +219,7 @@ const AMGT4CEM_DitpDiovLayer = {
     AMGT4CEM_ScaledText.dispose(marker);
   },
 
-  /** Premier rang libre pour une référence : « 3000-126#0 », « 3000-126#1 »... */
+  /** Premier rang libre pour une planche : « P000157#0 », « P000157#1 »... */
   nextPeKey(code) {
     const keys = new Set();
     this._peLabelGroup.eachLayer((m) => keys.add(m._amgtKey));

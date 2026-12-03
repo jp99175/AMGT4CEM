@@ -125,6 +125,13 @@ function monterPlans(conteneur) {
     ECRAN_PLANS.modifs = () => e.modifs();
   });
   ECRAN_PLANS.modifs = () => false;
+  // Édition des étiquettes de planche et de tronçon : sur la carte, en mode édition (src/peLabelEditor/).
+  const etiquettes = h('button', { type: 'button', class: 'rgl-row rgl-row--action' },
+    h('span', { class: 'rgl-row__body' },
+      h('span', { class: 'rgl-row__text', text: 'Modifier les étiquettes de planche et de tronçon' }),
+      h('span', { class: 'rgl-row__aide', text: 'Ouvre la carte en mode édition.' })),
+    (() => { const c = h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true' }); c.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›'; return c; })());
+  etiquettes.addEventListener('click', () => location.assign('home.html?page=carto&etiquettes=1'));
   // Un seul cadre « Outils de zone » : l'affichage du bouton (réglage de l'appareil) puis l'intégration au shapefile (données de tous).
   conteneur.append(
     h('p', { class: 'rgl-note', text: 'Outils d\'adaptation de la carte, réservés au droit « plans ».' }),
@@ -136,12 +143,21 @@ function monterPlans(conteneur) {
           h('span', { class: 'rgl-row__aide', text: 'Affiche le bouton sur la page Carte (sous le bouton de forage). Réglage propre à cet appareil et à votre compte.' })),
         case_),
       integration),
+    h('section', { class: 'rgl-bloc' },
+      h('h2', { class: 'rgl-bloc__titre', text: 'Étiquettes de plans' }),
+      etiquettes),
     // Stockage des données : source de lecture (dépôt ou R2), état de R2, chargement initial (src/reglages/stockageEcran.js).
     ...(window.AMGT4CEM_StockageEcran ? [AMGT4CEM_StockageEcran.cadre()] : []),
     ...(window.AMGT4CEM_DepotEcran ? [AMGT4CEM_DepotEcran.cadre()] : []));
 }
 
 const ECRAN_PLANS = { id: 'plans', titre: 'Adaptations de plans', monter: monterPlans, modifs: () => false };
+// Retour du mode édition des étiquettes (src/app.js pose « amgt4cem.reglages.plans » = heure) : on rouvre directement cet écran.
+setTimeout(() => {
+  let t = null;
+  try { t = sessionStorage.getItem('amgt4cem.reglages.plans'); sessionStorage.removeItem('amgt4cem.reglages.plans'); } catch (e) { /* stockage indisponible */ }
+  if (t && Date.now() - Number(t) < 120000 && AMGT4CEM_Auth.session() && AMGT4CEM_Auth.aDroit('plans')) Reglages.ouvrir(ECRAN_PLANS);
+}, 0);
 
 Reglages.register({
   id: 'services',
@@ -173,7 +189,7 @@ Reglages.register({
     {
       texte: 'Adaptations de plans',
       pastille: 'Plans',
-      aide: 'Outils d\'adaptation de la carte (dessin de zones).',
+      aide: 'Outils d\'adaptation de la carte (zones, étiquettes de plans).',
       ...(AMGT4CEM_Auth.aDroit('plans', s) ? { ecran: ECRAN_PLANS } : { desactive: 'Réservé aux comptes disposant du droit « plans ».' }),
     },
   ],

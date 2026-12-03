@@ -1,55 +1,37 @@
 /**
  * Plugin "pe-label-editor" — UN SEUL mode édition, pour les références de planche
  * (PE_label, ex. "1000-236") ET les numéros d'interstation (couche « Numéros
- * interstation », voir src/interstation.js). Activé depuis ⚙ Paramètres > Fonds de
- * plan ; le bouton « ✥ Mode édition » (en bas à droite) affiche/masque le panneau
- * de suivi (aide, compteurs, enregistrement 💾, annulation ↶, sortie du mode).
+ * interstation », voir src/interstation.js). Ouvert depuis Réglages > Adaptations de
+ * plans (adresse ?page=carto&etiquettes=1, voir src/app.js), droit « plans ».
  *
- * GESTE COMMUN : au survol, l'étiquette modifiable est mise en surbrillance ; un
- * PREMIER clic la sélectionne, le SECOND lance sa modification. L'étape en cours
- * s'affiche en haut à gauche de la page, sous le menu carte, avec ses boutons :
- * Retour, Suivant, Annuler (la modification en cours), Terminer.
+ * ÉCRAN : en haut, le bandeau de l'étape en cours (titre, consigne, « ? » pour l'aide,
+ * Annuler et Suivant / Terminer, puis Retour, Position d'origine et Supprimer quand ils
+ * servent) ; en bas, quatre boutons : Enregistrer, Défaire, Ajouter, Quitter. Les boutons
+ * ronds de la carte sont masqués.
  *
- * PLANCHES — quatre choix :
- *   1. point de référence du texte (R1) : l'un des 8 points de sa boîte —
- *      4 coins et 4 milieux de bord ;
+ * GESTE COMMUN : un PREMIER toucher (ou clic) sur une étiquette la sélectionne, le
+ * SECOND lance sa modification.
+ *
+ * PLANCHES — quatre choix, tous indispensables :
+ *   1. point de référence du texte (R1) : l'un des 8 points de sa boîte ;
  *   2. point d'ancrage (A1) sur la planche : un point remarquable de son
  *      cadre (voir _remarkablePoints). R1 est posé sur A1 ;
  *   3. second point de référence du texte (R2), un autre des 8 ;
  *   4. un autre point remarquable de la planche (A2).
- * Les quatre choix sont INDISPENSABLES (« Terminer » les exige ; « Suivant » garde la valeur
- * déjà enregistrée). L'orientation en découle : R1 (= A1), R2 et A2 sont alignés, par la
- * rotation LA MOINS GRANDE de la boîte de texte (texte toujours lisible).
- * Ce calcul d'affichage est fait par l'application elle-même
- * (AMGT4CEM_ScaledText.setDefinition, scaledText.js) : le plugin ne fait que
- * l'interface de choix et l'enregistrement.
+ * L'orientation en découle : R1 (= A1), R2 et A2 sont alignés, par la rotation LA MOINS
+ * GRANDE de la boîte de texte. Ce calcul d'affichage est fait par l'application
+ * (AMGT4CEM_ScaledText.setDefinition, scaledText.js).
  *
  * TRONÇONS — deux étapes :
  *   1. déplacer le texte, PARALLÈLEMENT au trajet du pointeur : on appuie
- *      n'importe où sur la carte (souris ou doigt) et on glisse, le texte suit le
- *      même trajet (la carte est figée pendant cette étape ; texte horizontal) ;
- *   2. identifier le tronçon auquel il se raccroche : le survol d'un tunnel
- *      allume son axe (ligne de construction, voir interstation.js), un clic le
- *      choisit (la carte est libre). Sans choix, le rattachement automatique
- *      (contour le plus proche) s'applique ; l'axe du tronçon actuel est toujours
- *      montré (violet). La ligne de repère rejoint le milieu de l'axe du tronçon.
+ *      n'importe où sur la carte (souris ou doigt) et on glisse (carte figée) ;
+ *   2. choisir le tronçon de rattachement : toucher un tunnel (carte libre). Sans choix,
+ *      le rattachement automatique (contour le plus proche) s'applique ; l'axe du
+ *      tronçon actuel est montré en violet.
  *
- * ENREGISTREMENT PARTAGÉ : les définitions des planches vivent dans
- * data/plans-patrimoine/etiquettes-planches.json, celles des tronçons dans
- * data/plans-patrimoine/etiquettes-troncons.json (dépôt, Lambert 72), lus par
- * l'application pour tous les visiteurs (peLabelAnchors.js, interstation.js).
- * « Enregistrer » envoie les deux (celui qui a des modifications) au relais
- * serveur (workers/relay/, route /shared/plans-patrimoine/<fichier>) qui écrit le fichier
- * dans le dépôt ; il faut le code
- * administrateur du relais. Tant que le relais n'est pas déployé (config.js,
- * peLabelAnchorsRelayUrl), l'enregistrement est impossible : l'export JSON
- * sert de solution de repli manuelle. Rien n'est gardé dans localStorage.
- *
- * ACCÈS RÉSERVÉ : à terme réservé aux administrateurs, en mode « édition ».
- * Ce plugin n'est chargé que par sa page de lancement ou à la demande depuis les
- * paramètres ; `isAdmin()` ci-dessous est le point de branchement prévu pour le
- * contrôle réel (il masque les commandes quand il renvoie false), en plus du
- * code administrateur exigé par le relais à l'enregistrement.
+ * ENREGISTREMENT PARTAGÉ : dans R2 par le serveur de dépôt (droit « plans », sans code),
+ * avec sauvegarde de la version précédente (peLabelAnchors.js, interstation.js,
+ * stockage.js). Rien n'est gardé dans localStorage.
  */
 (function () {
   const MIN_SPACING_M = 5; // un point remarquable n'est ajouté que s'il n'y en a pas déjà un à moins de 5 m (échelle réelle du plan)
@@ -65,10 +47,10 @@
   };
 
   const SLOTS = [
-    { id: 'r1', kind: 'ref', title: '1. Point de référence du texte', hint: "Cliquez l'un des 8 points sur le texte." },
-    { id: 'a1', kind: 'planche', title: "2. Point d'ancrage sur la planche", hint: 'Cliquez un point remarquable du cadre (sommet, milieu de côté, intersection, milieu de segment).' },
-    { id: 'r2', kind: 'ref', title: '3. Second point de référence du texte', hint: 'Cliquez un autre des 8 points du texte.' },
-    { id: 'a2', kind: 'planche', title: '4. Autre point remarquable de la planche', hint: 'Cliquez un autre point du cadre : il sera aligné avec les deux points précédents.' },
+    { id: 'r1', kind: 'ref', hint: "Touchez l'un des 8 points du texte." },
+    { id: 'a1', kind: 'planche', hint: "Touchez un point du cadre de la planche : il sert d'ancrage." },
+    { id: 'r2', kind: 'ref', hint: 'Touchez un autre point du texte.' },
+    { id: 'a2', kind: 'planche', hint: 'Touchez un autre point du cadre : il donne l\'orientation.' },
   ];
 
   /** Couleur chromatiquement opposée (teinte + 180°, même saturation et luminosité) d'une couleur CSS « rgb(r, g, b) ». */
@@ -100,6 +82,7 @@
   // Tolérance ~1 cm : un point enregistré en Lambert (au mm) puis relu ne retombe pas exactement sur le point remarquable d'origine.
   const sameLatLng = (v, c) => !!v && Math.abs(v[0] - c.lat) < 1e-7 && Math.abs(v[1] - c.lng) < 1e-7;
   const clone = (v) => (v ? JSON.parse(JSON.stringify(v)) : v);
+  const icone = (nom) => AMGT4CEM_Icones.svg(nom);
 
   const PeLabelEditor = {
     _map: null,
@@ -110,26 +93,15 @@
     _addMode: null, // création d'une étiquette de planche en cours : choix de la planche (survol + clic)
     _selected: null, // étiquette sélectionnée par un premier clic (le second lance sa modification)
     _edit: null, // session de modification en cours
-    _toggleBtn: null, // bouton « ✥ Mode édition »
-    _panel: null, // panneau de suivi (aide, compteurs, enregistrement), masqué par défaut
-    _bar: null, // étape en cours et ses boutons, en haut à gauche sous le menu carte
+    _bar: null, // bandeau de l'étape en cours, en haut
+    _dock: null, // barre du bas : Enregistrer, Défaire, Ajouter, Quitter
+    _enregistre: false, // enregistrement en cours
+    _quitte: false, // sortie demandée par « Quitter » (pas de second avertissement du navigateur)
 
-    /** Réservé aux administrateurs : voir src/admin.js (futur mot de passe administrateur). */
+    /** Droit « plans » (le serveur de dépôt reste seul juge à l'enregistrement). */
     isAdmin() {
-      return AMGT4CEM_Admin.isAdmin();
-    },
-
-    /**
-     * Lance le mode édition (appelé par ⚙ Paramètres > Données, qui charge ce plugin à la
-     * demande) : affiche le bouton « ✥ Mode édition » et, une fois, son panneau (l'aide).
-     */
-    open() {
-      if (!this.isAdmin()) return;
-      if (!this._map) {
-        setTimeout(() => this.open(), 300); // l'application n'a pas fini de construire ses couches
-        return;
-      }
-      if (!this._panel) this._openAdminPanel();
+      const s = AMGT4CEM_Auth.session();
+      return !!s && AMGT4CEM_Auth.aDroit('plans', s);
     },
 
     init() {
@@ -141,16 +113,19 @@
         }
         this._suppressAppBubbles();
         this._map.on('click', () => {
-          if (!this._edit && this._selected) this._select(null); // clic ailleurs sur la carte : désélection
+          if (!this._edit && this._selected) this._select(null); // toucher ailleurs sur la carte : désélection
         });
         this._loadPlanches();
-        this._buildToggleButton();
-        this._adaptToolbar();
-        // Les étiquettes n'existent dans le DOM que quand leur couche (« Plans
-        // d'ensemble », « Numéros interstation ») est affichée, ce qui peut
-        // arriver bien après le chargement — et une couche reconstruite
-        // (décochée puis recochée) recrée ses marqueurs : on regarde
-        // périodiquement, à peu de frais (marqueur déjà indexé = ignoré).
+        document.documentElement.classList.add('amgt-mode-etiquettes');
+        this._buildDock();
+        this._renderBar();
+        window.addEventListener('beforeunload', (e) => {
+          if (this._quitte || !this._nbModifs()) return;
+          e.preventDefault();
+          e.returnValue = '';
+        });
+        // Les étiquettes n'existent dans le DOM que quand leur couche est affichée, ce qui peut arriver bien après le
+        // chargement — et une couche reconstruite recrée ses marqueurs : on regarde périodiquement, à peu de frais.
         this._ensureIndexed();
         this._autoIndexInterval = setInterval(() => this._ensureIndexed(), 1500);
       });
@@ -178,7 +153,7 @@
     _waitForApp(cb) {
       const check = () => {
         const layers = typeof AMGT4CEM_MapMenu !== 'undefined' && AMGT4CEM_MapMenu._ditpDiovLayers;
-        if (layers && layers.PE_label && layers.MS && layers.MS._map) cb();
+        if (layers && layers.PE_label && this._findMap()) cb();
         else setTimeout(check, 300);
       };
       check();
@@ -186,7 +161,7 @@
 
     _findMap() {
       const layers = AMGT4CEM_MapMenu._ditpDiovLayers;
-      return (layers.MS && layers.MS._map) || (layers.MT && layers.MT._map) || null;
+      return window.AMGT4CEM_EtiquettesCarte || (layers.MS && layers.MS._map) || (layers.MT && layers.MT._map) || null;
     },
 
     // ---- Indexation des étiquettes ----------------------------------------
@@ -239,7 +214,7 @@
         this._syncPose(entry);
         changed = true;
       }
-      if (changed) this._refreshAdminPanel();
+      if (changed) this._majDock();
       return changed;
     },
 
@@ -323,7 +298,7 @@
 
     /** Désignation d'une étiquette dans l'interface. */
     _describe(entry) {
-      return entry.kind === 'ist' ? `Interstation ${entry.code}` : `Planche ${entry.code}`;
+      return entry.kind === 'ist' ? `Tronçon ${entry.code}` : `Planche ${entry.code}`;
     },
 
     // ---- Points remarquables d'une planche -----------------------------------
@@ -334,7 +309,7 @@
         (features) => {
           this._planches = features
             .filter((f) => f.properties.genre === 'planche' && f.geometry && f.geometry.type === 'Polygon')
-            .map((f) => ({ code: f.properties.sheet_ref, ring: f.geometry.coordinates[0].slice(0, -1) }));
+            .map((f) => ({ id: f.properties.id, code: f.properties.sheet_ref, ring: f.geometry.coordinates[0].slice(0, -1) }));
         },
         (err) => console.warn('[pe-label-editor] polygones.shp illisible, choix des points de planche impossible :', err)
       );
@@ -350,8 +325,11 @@
       return inside;
     },
 
-    /** Planche de l'étiquette : celle de même numéro qui la contient (3000-126 en a deux), sinon la première. */
+    /** Planche de l'étiquette : celle de sa clé (identifiant P) ; à défaut (ancienne clé), celle de même référence. */
     _planchOf(entry) {
+      const id = entry.key.split('#')[0];
+      const parId = this._planches.find((p) => p.id === id);
+      if (parId) return parId;
       const same = this._planches.filter((p) => p.code === entry.code);
       if (same.length <= 1) return same[0] || null;
       const { x, y } = AMGT4CEM_CRS.latLngToLambert(L.latLng(entry.lat, entry.lng));
@@ -471,7 +449,7 @@
       this._showRefDots(entry);
       this._showCandidates();
       this._refreshEdit();
-      this._refreshAdminPanel(); // 💾 et ↶ sont grisés pendant une modification
+      this._majDock(); // 💾 et ↶ sont grisés pendant une modification
     },
 
     _showRefDots(entry) {
@@ -618,128 +596,104 @@
       }
     },
 
-    // ---- Barre d'étape (en haut à gauche, sous le menu carte) ----------------------
+    // ---- Bandeau de l'étape (en haut) -------------------------------------------------
 
     _buildBar() {
       const bar = document.createElement('div');
       bar.className = 'amgt-ple-bar';
       bar.innerHTML = `
-        <h3 class="amgt-ple-bar-title"></h3>
-        <ol class="amgt-ple-steps"></ol>
+        <div class="amgt-ple-bar-tete">
+          <h3 class="amgt-ple-bar-title"></h3>
+          <button type="button" class="amgt-ple-aide" data-action="help" aria-label="Aide" title="Aide">${icone('aide')}</button>
+        </div>
+        <p class="amgt-ple-hint"></p>
         <p class="amgt-ple-result"></p>
-        <p class="amgt-ple-flash" hidden></p>
+        <p class="amgt-ple-flash" role="status" hidden></p>
         <div class="amgt-ple-bar-actions">
-          <button type="button" data-action="delete" aria-label="Supprimer l'étiquette" title="Supprimer cette étiquette (confirmation demandée ; annulable avec ↶ tant que la page n'est pas rechargée)">🗑</button>
-          <button type="button" data-action="back" title="Annule le dernier choix, ou revient à l'étape précédente">◀ Retour</button>
-          <button type="button" data-action="next" title="Passe à l'étape suivante">Suivant ▶</button>
-          <button type="button" data-action="reset" title="Remet l'étiquette dans l'état du début de cette modification">↺</button>
-          <button type="button" data-action="cancel" title="Abandonne la modification en cours : aucun changement">Annuler</button>
-          <button type="button" class="amgt-ple-primary" data-action="apply" title="Garde le résultat et termine">✓ Terminer</button>
+          <button type="button" data-action="cancel">Annuler</button>
+          <button type="button" class="amgt-ple-primary" data-action="next">Suivant</button>
+          <button type="button" class="amgt-ple-primary" data-action="apply">Terminer</button>
+          <div class="amgt-ple-bar-plus">
+            <button type="button" data-action="back">Retour</button>
+            <button type="button" data-action="reset">Position d'origine</button>
+            <button type="button" data-action="delete">Supprimer</button>
+          </div>
         </div>`;
       document.body.appendChild(bar);
       this._bar = bar;
       const on = (action, fn) => bar.querySelector(`[data-action="${action}"]`).addEventListener('click', fn);
+      on('help', () => this._aide());
       on('back', () => (this._edit.kind === 'ist' ? this._setIstStep(this._edit.step - 1) : this._back()));
       on('next', () => (this._edit.kind === 'ist' ? this._setIstStep(this._edit.step + 1) : this._nextStep()));
       on('reset', () => this._resetCurrent());
-      on('delete', () => this._deleteSelected());
+      on('delete', () => {
+        if (this._edit) {
+          const entry = this._edit.entry;
+          this._endEdit(true);
+          this._selected = entry;
+        }
+        this._deleteSelected();
+      });
       on('cancel', () => (this._addMode ? this._cancelAdd() : this._edit ? this._endEdit(true) : this._select(null)));
       on('apply', () => this._finishEdit());
-      // Un appui sur la barre ne doit rien faire à la carte en dessous.
+      // Un appui sur le bandeau ne doit rien faire à la carte en dessous.
       for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) bar.addEventListener(type, (e) => e.stopPropagation());
     },
 
-    /**
-     * Étape EN COURS seulement (pas tout le process), présentée comme une étape du panneau d'étapes :
-     * titre de l'étiquette, puis l'étape surlignée — titre en gras, « ✓ valeur » en vert si elle est
-     * déjà renseignée, consigne en gris. Les boutons Retour / Suivant changent d'étape.
-     * steps : [{ title, value, hint }], active : index de l'étape en cours (-1 : aucune).
-     */
-    _fillSteps(heading, steps, active, result) {
+    /** Contenu du bandeau : titre, consigne, valeur actuelle, et la liste des boutons affichés. */
+    _montrer(titre, consigne, valeur, boutons) {
+      if (!this._bar) this._buildBar();
       const bar = this._bar;
-      bar.querySelector('.amgt-ple-bar-title').textContent = heading;
-      const ol = bar.querySelector('.amgt-ple-steps');
-      ol.textContent = '';
-      const st = steps[active];
-      if (st) {
-        const li = document.createElement('li');
-        li.classList.add('amgt-ple-active');
-        if (st.value) li.classList.add('amgt-ple-done');
-        li.innerHTML = '<b></b><span></span><em></em>';
-        li.querySelector('b').textContent = st.title;
-        li.querySelector('span').textContent = st.value ? `✓ ${st.value}` : '';
-        li.querySelector('em').textContent = st.hint;
-        ol.appendChild(li);
+      bar.querySelector('.amgt-ple-bar-title').textContent = titre;
+      bar.querySelector('.amgt-ple-hint').textContent = consigne;
+      bar.querySelector('.amgt-ple-result').textContent = valeur || '';
+      for (const b of bar.querySelectorAll('.amgt-ple-bar-actions button')) {
+        b.hidden = !boutons.includes(b.dataset.action);
+        b.disabled = false;
       }
-      bar.querySelector('.amgt-ple-result').textContent = result || '';
+      bar.querySelector('[data-action="cancel"]').textContent = !this._edit && !this._addMode ? 'Désélectionner' : 'Annuler';
+      bar.querySelector('.amgt-ple-bar-actions').hidden = !boutons.length;
     },
 
-    /** Affiche / met à jour la barre : étiquette sélectionnée (en attente d'un second clic) ou étapes de la modification en cours. */
+    /** Affiche / met à jour le bandeau selon l'état : repos, sélection, création ou modification en cours. */
     _renderBar() {
       const ed = this._edit;
       const entry = ed ? ed.entry : this._selected;
-      if (!this.isAdmin() || (!entry && !this._addMode)) {
-        if (this._bar) this._bar.hidden = true;
-        return;
+      this._majDock();
+      if (this._addMode) return this._montrer('Nouvelle étiquette de planche', "Touchez la planche concernée.", '', ['cancel']);
+      if (!entry) {
+        const n = this._nbModifs();
+        return this._montrer('Édition des étiquettes', 'Touchez deux fois une étiquette pour la modifier.', n ? `${n} modification(s) à enregistrer.` : '', []);
       }
-      if (!this._bar) this._buildBar();
-      const bar = this._bar;
-      bar.hidden = false;
-      const buttons = (names) => {
-        for (const b of bar.querySelectorAll('.amgt-ple-bar-actions button')) b.hidden = !names.includes(b.dataset.action);
-      };
-      if (this._addMode) {
-        this._fillSteps("Nouvelle étiquette de planche", [], -1, "Survolez la planche concernée (elle s'illumine), puis cliquez dessus.");
-        buttons(['cancel']);
-        bar.querySelector('[data-action="cancel"]').textContent = 'Annuler';
-        return;
-      }
-      if (!ed) {
-        this._fillSteps(`${this._describe(entry)} — sélectionné`, [], -1, 'Cliquez à nouveau sur le texte pour le modifier, ou supprimez-la.');
-        buttons(['delete', 'cancel']);
-        bar.querySelector('[data-action="cancel"]').textContent = 'Désélectionner';
-        return;
-      }
-      bar.querySelector('[data-action="cancel"]').textContent = 'Annuler';
-      buttons(['back', 'next', 'reset', 'cancel', 'apply']);
+      if (!ed) return this._montrer(`${this._describe(entry)} · sélectionnée`, 'Touchez-la à nouveau pour la modifier.', '', ['cancel', 'delete']);
       if (ed.kind === 'ist') return this._renderBarIst(entry);
       const def = entry.def;
-      const steps = SLOTS.map((slot) => {
-        let value = '';
-        if (def[slot.id]) {
-          if (slot.kind === 'ref') value = REFS[def[slot.id]].label;
-          else {
-            const c = ed.cands.find((k) => sameLatLng(def[slot.id], k));
-            value = c ? KIND_LABEL[c.kind] : 'point choisi';
-          }
+      const slot = SLOTS[ed.slot];
+      let valeur = '';
+      if (def[slot.id]) {
+        if (slot.kind === 'ref') valeur = `Choisi : ${REFS[def[slot.id]].label}.`;
+        else {
+          const c = ed.cands.find((k) => sameLatLng(def[slot.id], k));
+          valeur = `Choisi : ${c ? KIND_LABEL[c.kind] : 'point du cadre'}.`;
         }
-        return { title: slot.title, value, hint: slot.hint };
-      });
-      let result = '';
-      if (def.r1 && def.a1 && def.r2 && def.a2) result = `Rotation : ${entry.angle.toFixed(1)}° (points 1, 3 et 4 alignés, rotation minimale)`;
-      else if (def.r1 && def.a1) result = "Position définie. Choisissez les points 3 et 4 : l'orientation est indispensable.";
-      this._fillSteps(`Étiquette de la planche ${entry.code}`, steps, ed.slot, result);
-      bar.querySelector('[data-action="back"]').disabled = !ed.history.length && ed.slot === 0;
-      bar.querySelector('[data-action="next"]').disabled = ed.slot >= SLOTS.length - 1;
+      }
+      const dernier = ed.slot >= SLOTS.length - 1;
+      const boutons = ['cancel', dernier ? 'apply' : 'next'];
+      if (ed.history.length || ed.slot > 0) boutons.push('back');
+      if (!ed.created && JSON.stringify(def) !== JSON.stringify(ed.backup || {})) boutons.push('reset');
+      if (!ed.created) boutons.push('delete');
+      this._montrer(`Planche ${entry.code} · étape ${ed.slot + 1} sur ${SLOTS.length}`, slot.hint, valeur, boutons);
+      this._bar.querySelector('[data-action="next"]').disabled = !def[slot.id];
     },
 
-    /** Message bref dans la barre (ou, sans barre, dans le panneau de suivi). */
-    _flash(msg) {
-      const el = this._bar && !this._bar.hidden && this._bar.querySelector('.amgt-ple-flash');
-      if (!el) return this._panelFlash(msg);
+    /** Message bref dans le bandeau. */
+    _flash(msg, durable) {
+      if (!this._bar) this._buildBar();
+      const el = this._bar.querySelector('.amgt-ple-flash');
       el.textContent = msg;
       el.hidden = false;
       clearTimeout(this._flashTimer);
-      this._flashTimer = setTimeout(() => (el.hidden = true), 5000);
-    },
-
-    _panelFlash(msg) {
-      const el = this._panel && this._panel.querySelector('.amgt-ple-flash');
-      if (!el) return;
-      el.textContent = msg;
-      el.hidden = false;
-      clearTimeout(this._panelFlashTimer);
-      this._panelFlashTimer = setTimeout(() => (el.hidden = true), 8000);
+      if (!durable) this._flashTimer = setTimeout(() => (el.hidden = true), 7000);
     },
 
     _endEdit(cancel) {
@@ -757,7 +711,7 @@
         this._syncPose(ed.entry);
       }
       this._select(null); // la modification est terminée : plus de sélection
-      this._refreshAdminPanel();
+      this._majDock();
     },
 
     // ---- Modification d'une étiquette de tronçon : déplacer le texte, choisir le tronçon ------
@@ -770,7 +724,7 @@
      */
     _startEditIst(entry, opts = {}) {
       if (!AMGT4CEM_MapMenu._ditpDiovLayers.MT || !AMGT4CEM_MapMenu._ditpDiovLayers.MT._map) {
-        alert('Le réseau (couche Tunnels) doit être affiché pour choisir un tronçon : cochez « DITP-DIOV » dans le menu ☰ Carte.');
+        alert('Le réseau (couche Tunnels) doit être affiché pour choisir un tronçon : cochez « DITP-DIOV » dans le menu des couches.');
         return;
       }
       const backup = clone(entry.def);
@@ -780,7 +734,7 @@
       this._enableMoveGesture();
       this._enableTunnelPick();
       this._setIstStep(0);
-      this._refreshAdminPanel(); // 💾 et ↶ sont grisés pendant une modification
+      this._majDock(); // 💾 et ↶ sont grisés pendant une modification
     },
 
     /** Étape 0 : déplacer le texte (carte figée) ; étape 1 : choisir le tronçon (carte libre). */
@@ -921,28 +875,23 @@
       this._renderBar();
     },
 
-    /** Étapes d'une étiquette de tronçon, présentées comme celles d'une planche. */
+    /** Les deux étapes d'une étiquette de tronçon, dans le bandeau. */
     _renderBarIst(entry) {
       const ed = this._edit;
-      const bar = this._bar;
       const tunnel = entry.marker._amgtTunnel;
-      const chosen = !AMGT4CEM_Interstation.isAutoTunnel(entry.marker);
-      const steps = [
-        {
-          title: '1. Déplacer le texte',
-          value: JSON.stringify(entry.def) !== JSON.stringify(ed.backup) ? 'déplacé' : '',
-          hint: "Appuyez n'importe où sur la carte (souris ou doigt) et glissez : le texte suit le même trajet. La carte est figée pendant cette étape.",
-        },
-        {
-          title: '2. Tronçon de rattachement',
-          value: `${tunnel.name}${chosen ? '' : ' (automatique)'}`,
-          hint: "Survolez un tunnel : son axe s'allume (orange) ; cliquez pour le choisir. L'axe du tronçon actuel est en violet.",
-        },
-      ];
-      const result = ed.step === 1 && ed.hoverPoly ? `Survol : ${AMGT4CEM_Interstation.tunnelById(ed.hoverPoly._amgtTunnelId).name} (axe orange) — cliquez pour le choisir.` : '';
-      this._fillSteps(`Étiquette de l'interstation ${entry.code}`, steps, ed.step, result);
-      bar.querySelector('[data-action="back"]').disabled = ed.step === 0;
-      bar.querySelector('[data-action="next"]').disabled = ed.step === 1;
+      const auto = AMGT4CEM_Interstation.isAutoTunnel(entry.marker);
+      const survol = ed.step === 1 && ed.hoverPoly ? AMGT4CEM_Interstation.tunnelById(ed.hoverPoly._amgtTunnelId) : null;
+      const modifie = JSON.stringify(entry.def) !== JSON.stringify(ed.backup);
+      const boutons = ['cancel', ed.step === 0 ? 'next' : 'apply'];
+      if (ed.step > 0) boutons.push('back');
+      if (!ed.created && modifie) boutons.push('reset');
+      if (!ed.created) boutons.push('delete');
+      this._montrer(
+        `Tronçon ${entry.code} · étape ${ed.step + 1} sur 2`,
+        ed.step === 0 ? 'Glissez sur la carte pour déplacer le numéro.' : 'Touchez le tunnel auquel rattacher le numéro.',
+        survol ? `Survol : ${survol.name}` : ed.step === 1 ? `Rattaché à : ${tunnel.name}${auto ? ' (automatique)' : ''}` : '',
+        boutons
+      );
     },
 
     _endEditIst(cancel) {
@@ -963,7 +912,7 @@
       this._edit = null;
       if (cancel && ed.created) this._removeLabel(ed.entry); // annuler une création : l'étiquette disparaît sans laisser de trace
       this._select(null); // la modification est terminée : plus de sélection
-      this._refreshAdminPanel();
+      this._majDock();
     },
 
     // ---- Instantanés, annulation, suppression --------------------------------------------
@@ -983,7 +932,7 @@
         this._syncPose(entry);
       }
       this._renderBar();
-      this._refreshAdminPanel();
+      this._majDock();
     },
 
     /** Retire une étiquette (carte, état courant et entrée). */
@@ -997,40 +946,15 @@
     _deleteSelected() {
       const entry = this._selected;
       if (!entry || this._edit || this._addMode) return;
-      if (!confirm(`Supprimer l'étiquette « ${entry.code} » (${entry.kind === 'ist' ? 'tronçon' : 'planche'}) ?\n\nElle disparaît de la carte ; la suppression n'est partagée qu'après l'enregistrement (💾), et ↶ peut la rétablir tant que la page n'est pas rechargée.`)) return;
+      if (!confirm(`Supprimer l'étiquette « ${entry.code} » (${entry.kind === 'ist' ? 'tronçon' : 'planche'}) ?\n\nLa suppression n'est partagée qu'après « Enregistrer » ; « Défaire » peut la rétablir d'ici là.`)) { this._renderBar(); return; }
       const pre = this._snapshot();
       this._removeLabel(entry);
       this._undoStack.push(pre);
       this._select(null);
-      this._refreshAdminPanel();
+      this._majDock();
     },
 
-    // ---- Création d'une étiquette (bouton « ✚ Ajouter un élément » de la barre d'outils) -----
-
-    /** Mode édition : plus d'outil de mesure ; « ✚ Ajouter un point » devient « ✚ Ajouter un élément » (choix : étiquette de planche ou de tronçon). */
-    _adaptToolbar() {
-      if (!this.isAdmin()) return;
-      const measure = document.getElementById('amgt-measure-btn');
-      if (measure) {
-        if (typeof AMGT4CEM_MeasureTool !== 'undefined') AMGT4CEM_MeasureTool.deactivate();
-        measure.classList.add('amgt-hidden');
-      }
-      const add = document.getElementById('amgt-add-point-btn');
-      if (!add) return;
-      if (typeof AMGT4CEM_AddPointTool !== 'undefined') AMGT4CEM_AddPointTool.deactivate();
-      add.textContent = '✚ Ajouter un élément';
-      add.title = 'Ajouter une étiquette de planche ou de tronçon';
-      // Phase de capture : passe avant l'écouteur de l'application (ajout de point), qu'on court-circuite.
-      add.addEventListener(
-        'click',
-        (e) => {
-          e.stopImmediatePropagation();
-          e.preventDefault();
-          this._toggleAddMenu(add);
-        },
-        true
-      );
-    },
+    // ---- Création d'une étiquette (bouton « Ajouter ») -----------------------------------
 
     _toggleAddMenu(btn) {
       if (this._addMenu) return this._closeAddMenu();
@@ -1042,7 +966,8 @@
         <button type="button" data-kind="ist">Étiquette de tronçon</button>`;
       const r = btn.getBoundingClientRect();
       menu.style.left = `${r.left}px`;
-      menu.style.top = `${r.bottom + 4}px`;
+      menu.style.bottom = `${window.innerHeight - r.top + 6}px`;
+      menu.style.width = `${r.width}px`;
       document.body.appendChild(menu);
       this._addMenu = menu;
       for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) menu.addEventListener(type, (e) => e.stopPropagation());
@@ -1054,7 +979,7 @@
         else this._startAddTroncon();
       });
       this._addMenuOutside = (e) => {
-        if (!menu.contains(e.target) && e.target !== btn) this._closeAddMenu();
+        if (!menu.contains(e.target) && !btn.contains(e.target)) this._closeAddMenu();
       };
       document.addEventListener('pointerdown', this._addMenuOutside, true);
     },
@@ -1081,7 +1006,7 @@
     async _startAddTroncon() {
       if (this._edit || this._addMode) return;
       if (!AMGT4CEM_MapMenu._ditpDiovLayers.MT || !AMGT4CEM_MapMenu._ditpDiovLayers.MT._map) {
-        return alert('Le réseau (couche Tunnels) doit être affiché pour rattacher une étiquette à un tronçon : cochez « DITP-DIOV » dans le menu ☰ Carte.');
+        return alert('Le réseau (couche Tunnels) doit être affiché pour rattacher une étiquette à un tronçon : cochez « DITP-DIOV » dans le menu des couches.');
       }
       const numero = await this._askInput('Numéro de la nouvelle étiquette de tronçon (chiffres, lettres, tiret ou point — ex. 243-3) :', {
         placeholder: 'Numéro',
@@ -1149,12 +1074,11 @@
     },
 
     _finishAddPlanche(poly) {
-      const code = poly._amgtSheetRef;
-      if (!code) return this._flash("Cette planche n'a pas de référence : choisissez-en une autre.");
+      if (!poly._amgtSheetRef) return this._flash("Cette planche n'a pas de référence : choisissez-en une autre.");
       this._addMode.cleanup();
       this._addMode = null;
       const pre = this._snapshot();
-      const key = AMGT4CEM_DitpDiovLayer.nextPeKey(code);
+      const key = AMGT4CEM_DitpDiovLayer.nextPeKey(poly._amgtPlancheId);
       AMGT4CEM_DitpDiovLayer.addPeLabel(AMGT4CEM_DitpDiovLayer.createPeLabel(key, null, poly.getBounds().getCenter()));
       this._ensureIndexed();
       const entry = this._byKey[key];
@@ -1187,132 +1111,102 @@
       return [...new Set([...Object.keys(saved), ...Object.keys(now)])].filter((k) => JSON.stringify(saved[k] || null) !== JSON.stringify(now[k] || null));
     },
 
-    /**
-     * Enregistre dans l'application TOUTES les modifications : celles des planches
-     * (data/plans-patrimoine/etiquettes-planches.json) et celles des tronçons (…/etiquettes-troncons.json),
-     * chacune seulement si elle a changé. `report(msg)` affiche un message à l'endroit voulu.
-     * Retourne true si tout ce qui devait l'être a été enregistré.
-     */
-    async _saveShared(report) {
+    /** Nombre d'étiquettes dont l'état diffère de ce qui est enregistré. */
+    _nbModifs() {
+      return this._dirtyKeys('pe').length + this._dirtyKeys('ist').length;
+    },
+
+    /** Enregistre toutes les modifications dans R2 : planches puis tronçons, chaque famille seulement si elle a changé. */
+    async _save() {
+      if (this._edit || this._addMode || this._enregistre) return;
       const todo = ['pe', 'ist'].filter((kind) => this._dirtyKeys(kind).length);
-      if (!todo.length) {
-        report('Rien à enregistrer : tout est déjà enregistré.');
-        return true;
-      }
-      if (!AMGT4CEM_PeLabelAnchors.isSaveConfigured()) {
-        report(
-          "Enregistrement impossible : le relais n'est pas configuré (adresse à renseigner dans Réglages > Avancé > Services et relais, voir workers/relay/README.md). " +
-          'En attendant, « Exporter JSON » garde une copie.'
-        );
-        return false;
-      }
-      // Code administrateur : fenêtre de saisie (champ masqué) si le code n'est pas déjà gardé pour cet onglet.
-      const code = await AMGT4CEM_PeLabelAnchors.demanderCode();
-      if (!code) {
-        report('Enregistrement annulé : code administrateur non saisi.');
-        return false;
-      }
+      if (!todo.length) return this._flash('Rien à enregistrer.');
       const names = { pe: 'planches', ist: 'tronçons' };
       const done = [];
-      for (const kind of todo) {
-        try {
-          report(`Enregistrement (${names[kind]})…`);
-          if (kind === 'ist') await AMGT4CEM_Interstation.saveOverrides(this._currentLabels('ist'), code);
-          else await AMGT4CEM_PeLabelAnchors.save(this._currentLabels('pe'), code);
-          done.push(names[kind]);
-        } catch (err) {
-          if (/Code administrateur refusé/.test(err.message)) AMGT4CEM_PeLabelAnchors.setAdminCode(''); // un code refusé ne doit pas rester en mémoire
-          report(`${done.length ? `Enregistré : ${done.join(', ')}. ` : ''}Échec (${names[kind]}) : ${err.message}`);
-          return false;
+      this._enregistre = true;
+      this._majDock();
+      let message;
+      try {
+        for (const kind of todo) {
+          try {
+            this._flash(`Enregistrement (${names[kind]})…`, true);
+            if (kind === 'ist') await AMGT4CEM_Interstation.saveOverrides(this._currentLabels('ist'));
+            else await AMGT4CEM_PeLabelAnchors.save(this._currentLabels('pe'));
+            done.push(names[kind]);
+          } catch (err) {
+            message = `${done.length ? `Enregistré : ${done.join(', ')}. ` : ''}Échec (${names[kind]}) : ${err.message}`;
+            break;
+          }
         }
+        if (done.length) await this._copierReperes();
+      } finally {
+        this._enregistre = false;
+        this._renderBar();
       }
-      AMGT4CEM_PeLabelAnchors.setAdminCode(code);
-      report(`Enregistré dans l'application (${done.join(' et ')}) — visible par tous après le redéploiement du site, ~1 min.`);
-      return true;
+      this._flash(message || `Enregistré (${done.join(' et ')}).`, !!message);
     },
 
-    // ---- Bouton « ✥ Mode édition » et panneau de suivi (masqué par défaut) ---------------
-
-    _buildToggleButton() {
-      if (!this.isAdmin()) return;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'amgt-ple-toggle-btn';
-      btn.textContent = '✥ Mode édition';
-      btn.title = "Aide, suivi et enregistrement des modifications d'étiquettes (administrateurs)";
-      btn.addEventListener('click', () => (this._panel ? this._closeAdminPanel() : this._openAdminPanel()));
-      document.body.appendChild(btn);
-      this._toggleBtn = btn;
+    /** Premier enregistrement : les repères de tronçon (triangles, sans éditeur) sont copiés dans R2 s'ils n'y sont pas encore. */
+    async _copierReperes() {
+      try {
+        const r = await AMGT4CEM_Stockage.lireEtiquettes('reperes-troncons', AMGT4CEM_CONFIG.reperesTronconsLegacyUrl);
+        if (!r.r2) await AMGT4CEM_Stockage.ecrireEtiquettes('reperes-troncons', { features: r.data.features });
+      } catch (err) {
+        console.warn('[pe-label-editor] repères non copiés dans R2 :', err.message);
+      }
     },
 
-    _closeAdminPanel() {
-      if (!this._panel) return;
-      this._panel.remove();
-      this._panel = null;
-      if (this._toggleBtn) this._toggleBtn.classList.remove('amgt-ple-active');
+    // ---- Barre du bas : Enregistrer, Défaire, Ajouter, Quitter ------------------------
+
+    _buildDock() {
+      const dock = document.createElement('div');
+      dock.className = 'amgt-ple-dock';
+      const bouton = (action, nom, texte) => `<button type="button" data-action="${action}">${icone(nom)}<span>${texte}</span></button>`;
+      dock.innerHTML = bouton('save', 'disquette', 'Enregistrer') + bouton('undo', 'annuler', 'Défaire') + bouton('add', 'ajouter', 'Ajouter') + bouton('quit', 'fermer', 'Quitter');
+      document.body.appendChild(dock);
+      this._dock = dock;
+      for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) dock.addEventListener(type, (e) => e.stopPropagation());
+      const on = (action, fn) => dock.querySelector(`[data-action="${action}"]`).addEventListener('click', fn);
+      on('save', () => this._save());
+      on('undo', () => this._undo());
+      on('add', (e) => this._toggleAddMenu(e.currentTarget));
+      on('quit', () => this._quitter());
     },
 
-    _openAdminPanel() {
-      if (this._panel || !this._toggleBtn) return;
-      this._toggleBtn.classList.add('amgt-ple-active');
-      const panel = document.createElement('div');
-      panel.className = 'amgt-ple-panel';
-      panel.innerHTML = `
-        <h3>✥ Mode édition</h3>
-        <p>Affichez les couches « Plans d'ensemble » et/ou « Numéros interstation », puis <b>survolez</b> le texte d'un
-        élément à modifier (il s'illumine). Un <b>premier clic</b> le sélectionne, un <b>second clic</b> lance sa
-        modification : étapes en haut à gauche, sous le menu carte.</p>
-        <ul class="amgt-ple-help">
-          <li><b>Référence de planche</b> : quatre choix, tous indispensables — point de référence du texte, ancrage sur la planche, second point de référence du texte, second point du cadre (orientation).</li>
-          <li><b>Numéro d'interstation</b> : déplacer le texte (glisser n'importe où sur la carte, souris ou doigt), puis choisir son tronçon (survol d'un tunnel = son axe s'allume).</li>
-          <li>Dans la barre d'étape : <b>Retour</b> / <b>Suivant</b> changent d'étape, <b>Annuler</b> abandonne cette modification, <b>Terminer</b> la garde.</li>
-          <li><b>Supprimer</b> : sélectionner l'étiquette (premier clic), puis 🗑 dans la barre, après confirmation. <b>Créer</b> : « ✚ Ajouter un élément » (barre d'outils), au choix une étiquette de planche (cliquer la planche, puis les quatre choix) ou de tronçon (saisir le numéro, déplacer le texte, choisir le tronçon).</li>
-          <li>Ci-dessous : 💾 enregistre (grisé s'il n'y a rien à enregistrer), ↶ annule la dernière opération de la session — modification, création ou suppression (une à la fois). Rien n'est partagé avant l'enregistrement.</li>
-        </ul>
-        <p class="amgt-ple-count"></p>
-        <p class="amgt-ple-flash" hidden></p>
-        <div class="amgt-ple-actions">
-          <button type="button" class="amgt-ple-icon-btn amgt-ple-primary" data-action="save" aria-label="Enregistrer" title="Enregistrer les modifications (planches et tronçons) dans l'application">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-          </button>
-          <button type="button" class="amgt-ple-icon-btn" data-action="undo" aria-label="Annuler la dernière modification" title="Annuler la dernière opération de la session (une à la fois)">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-          </button>
-          <button type="button" data-action="quit" title="Recharge la page : l'application revient en mode normal">Quitter l'édition</button>
+    _majDock() {
+      if (!this._dock) return;
+      const occupe = !!this._edit || !!this._addMode || this._enregistre;
+      const b = (action) => this._dock.querySelector(`[data-action="${action}"]`);
+      b('save').disabled = occupe || !this._nbModifs();
+      b('save').classList.toggle('amgt-ple-a-enregistrer', !!this._nbModifs());
+      b('undo').disabled = occupe || !this._undoStack.length;
+      b('add').disabled = occupe;
+      b('quit').disabled = this._enregistre;
+    },
+
+    /** Sortie du mode édition : retour à Réglages > Adaptations de plans. */
+    _quitter() {
+      const n = this._nbModifs() + (this._edit ? 1 : 0);
+      if (n && !confirm('Des modifications non enregistrées seront perdues. Quitter ?')) return;
+      this._quitte = true;
+      if (window.AMGT4CEM_EtiquettesQuitter) window.AMGT4CEM_EtiquettesQuitter();
+      else window.location.reload();
+    },
+
+    _aide() {
+      const overlay = document.createElement('div');
+      overlay.className = 'amgt-ple-modal';
+      overlay.innerHTML = `
+        <div class="amgt-ple-modal-box" role="dialog" aria-modal="true" aria-label="Aide">
+          <p><b>Modifier</b> : touchez une étiquette, puis touchez-la à nouveau.</p>
+          <p><b>Numéro de tronçon</b> (2 étapes) : glissez n'importe où pour déplacer le numéro, puis touchez son tunnel. L'axe du tunnel actuel est en violet.</p>
+          <p><b>Référence de planche</b> (4 étapes) : un point du texte, un point du cadre (ancrage), un autre point du texte, un autre point du cadre (orientation).</p>
+          <p><b>Défaire</b> annule la dernière opération. Rien n'est partagé avant <b>Enregistrer</b>.</p>
+          <div class="amgt-ple-actions"><button type="button" class="amgt-ple-primary">Fermer</button></div>
         </div>`;
-      document.body.appendChild(panel);
-      this._panel = panel;
-      for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) panel.addEventListener(type, (e) => e.stopPropagation());
-      this._refreshAdminPanel();
-      panel.querySelector('[data-action="save"]').addEventListener('click', async () => {
-        await this._saveShared((m) => this._panelFlash(m));
-        this._refreshAdminPanel();
-      });
-      panel.querySelector('[data-action="undo"]').addEventListener('click', () => this._undo());
-      panel.querySelector('[data-action="quit"]').addEventListener('click', () => {
-        const dirty = this._dirtyKeys('pe').length + this._dirtyKeys('ist').length;
-        if (dirty && !confirm(`${dirty} modification(s) non enregistrée(s) seront perdues. Quitter l'édition ?`)) return;
-        window.location.reload();
-      });
-    },
-
-    /** Compteurs du panneau de suivi, et pastille « modifications non enregistrées » sur le bouton. */
-    _refreshAdminPanel() {
-      const dirtyPe = this._dirtyKeys('pe').length;
-      const dirtyIst = this._dirtyKeys('ist').length;
-      if (this._toggleBtn) {
-        this._toggleBtn.classList.toggle('amgt-ple-dirty', dirtyPe + dirtyIst > 0);
-        this._toggleBtn.title = dirtyPe + dirtyIst ? `${dirtyPe + dirtyIst} modification(s) non enregistrée(s) — cliquez pour le suivi et l'enregistrement` : "Aide, suivi et enregistrement des modifications d'étiquettes (administrateurs)";
-      }
-      if (!this._panel) return;
-      // 💾 grisé s'il n'y a rien à enregistrer (ou pendant une modification) ; ↶ grisé s'il n'y a rien à annuler (ou pendant une modification).
-      this._panel.querySelector('[data-action="save"]').disabled = dirtyPe + dirtyIst === 0 || !!this._edit;
-      this._panel.querySelector('[data-action="undo"]').disabled = !this._undoStack.length || !!this._edit;
-      const el = this._panel.querySelector('.amgt-ple-count');
-      const pending = (n) => (n ? `${n} modification(s) NON enregistrée(s)` : 'tout enregistré');
-      el.textContent =
-        `Planches : ${this._entriesOf('pe').length} étiquette(s) affichée(s), ${pending(dirtyPe)}. ` +
-        `Tronçons : ${this._entriesOf('ist').length} étiquette(s) affichée(s), ${pending(dirtyIst)}.`;
+      document.body.appendChild(overlay);
+      overlay.querySelector('button').addEventListener('click', () => overlay.remove());
+      for (const t of ['pointerdown', 'mousedown', 'touchstart', 'click', 'dblclick', 'wheel']) overlay.addEventListener(t, (e) => e.stopPropagation());
     },
 
     /** Annule la dernière opération de la session (modification, création, suppression, réinitialisation), une à la fois. */

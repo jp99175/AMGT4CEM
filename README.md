@@ -559,21 +559,13 @@ segments communs** entre l'emprise du tunnel et celles des stations
 recouvrent sur plus de 1 m ; 64 tunnels en ont deux, 23 un seul) — voir
 l'en-tête de `src/interstation.js` pour la construction.
 
-**Déplacer une étiquette de tronçon** : **mode édition commun** aux références
-de planche et aux numéros d'interstation (⚙ Paramètres > Données, bouton
-« ✥ Mode édition » ; plugin `src/peLabelEditor/`, voir son README). Au
-survol l'étiquette s'illumine ; un premier clic la **sélectionne**, un second
-lance la modification : 1) on la **déplace parallèlement au trajet du
-pointeur** (appui n'importe où sur la carte, souris ou doigt, puis
-glissement) ; 2) on **identifie le tronçon** auquel elle se raccroche : le
-survol d'un tunnel allume son axe, un clic (ou un appui) le choisit. L'étape
-en cours s'affiche en haut à gauche, sous le menu carte (Retour, Suivant,
-Annuler, Terminer) ; le suivi et l'enregistrement sont dans le panneau du bouton
-« ✥ Mode édition » (masqué par défaut). Position (Lambert 72) et tronçon
-(identifiant `id` du référentiel, voir section 4) sont enregistrés dans
-`data/plans-patrimoine/etiquettes-troncons.json` (clé `numéro#rang`), via la route
-`/shared/plans-patrimoine/etiquettes-troncons` du relais (à redéployer une fois, voir
-`workers/relay/README.md`), et remplacent le rattachement automatique pour cette étiquette. Limites du
+**Modifier les étiquettes** (planches et numéros d'interstation) : Réglages >
+Adaptations de plans > Étiquettes de plans, droit `plans` ; voir
+`src/peLabelEditor/README.md`. Les définitions sont enregistrées dans R2 par le
+serveur de dépôt (`prive/attributs/reperes-planches.json` et
+`numeros-interstation.json`) ; les fichiers `data/plans-patrimoine/etiquettes-*.json`
+sont une copie de secours qui n'est plus mise à jour (03/12/2026). Le choix manuel du
+tronçon remplace le rattachement automatique. Limites du
 rattachement automatique : 3 numéros sur 86 à moins de 15 m d'écart entre
 les deux premiers tunnels, 4 à plus de 140 m de tout tunnel (243, 243-3,
 900, 1000), et 7 tunnels sans numéro — c'est ce que le choix manuel permet
@@ -692,9 +684,9 @@ identifiant. Les anciens identifiants (`ogc_fid`, `id_objet` comme
   - `etiquettes-planches.json` (ancrage des références de planche, clé
     « sheet_ref#rang ») et `etiquettes-troncons.json` (position du texte et tronçon de
     rattachement des numéros d'interstation, clé « numéro#rang », tronçon désigné par son
-    `id`), écrits par l'application via le relais (section 6), en Lambert 72. Ce sont les
-    listes **complètes** des étiquettes (source unique) : créer ou supprimer une étiquette
-    = ajouter ou retirer une entrée (mode édition : « ✚ Ajouter un élément », 🗑). L'axe
+    `id`), en Lambert 72. Depuis le 03/12/2026, ce sont des copies de secours : les listes
+    à jour sont dans R2 (voir `src/peLabelEditor/README.md`). Listes **complètes** des étiquettes (source unique) : créer ou supprimer une étiquette
+    = ajouter ou retirer une entrée (mode édition : « Ajouter », « Supprimer »). L'axe
     du tunnel, le soulignement et la ligne de repère ne sont pas stockés : ils se
     recalculent à l'affichage ;
   - `catalogue.js` : catalogue des couches proposées (code de configuration, chargé par
@@ -868,8 +860,7 @@ segments que délimitent les sommets ET les intersections (petite pastille
 ronde claire) ; un point n'est ajouté que si aucun autre n'est à moins de
 5 m. La définition (`{ r1, a1, r2, a2 }`) est calculée à l'affichage par
 `AMGT4CEM_ScaledText` (taille de boîte mesurée dans le navigateur) et
-**enregistrée dans l'application** : `data/plans-patrimoine/etiquettes-planches.json`, lu pour
-tous les visiteurs (voir section 6 et `workers/relay/README.md`).
+**enregistrée dans l'application** (R2, voir `src/peLabelEditor/README.md`).
 
 **Numéros d'interstation** (couche "Plans patrimoine") :
 leurs points sont les **centres** des textes du PDF ; le texte est donc

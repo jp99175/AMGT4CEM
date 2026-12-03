@@ -14,6 +14,7 @@ jamais, car le suivi n'entre pas dans le dépôt.
 | `GET /signalements` | jeton | index des entrées envoyées (référence, type, titre, position Lambert 72, version, rédacteur et contributeurs avec leurs noms) : lu par la couche « Signalements et demandes » de la carte |
 | `GET /signalements/AAAA-NNNN/archive` | jeton | archive ZIP de la dernière version d'une entrée (pour la rouvrir et la réviser) |
 | `POST /signalements/AAAA-NNNN/supprimer` | jeton | supprime l'entrée du système (rédacteur ou droit `utilisateurs`) : retirée de l'index, donc de la carte et des listes ; l'archive et son historique restent dans R2 ; un renvoi de cette entrée est refusé (410) |
+| `GET /etiquettes/<nom>` · `POST /etiquettes/<nom>` | jeton · droit `plans` | étiquettes et repères des plans (`reperes-planches`, `numeros-interstation`, `reperes-troncons`) dans `prive/attributs/<nom>.json` : lecture (ETag, 404 tant que rien n'est écrit) ; écriture `{ labels, etagBase }` avec archive de la version précédente (repères de tronçon : chargement initial `{ features }` seulement) |
 | `GET /sante` | jeton | vérifie l'adresse et la connexion |
 | `GET` · `POST /admin/intervenants` | droit `utilisateurs` | liste · création/modification d'une fiche (la création génère le code d'activation) |
 | `POST /admin/activation` | droit `utilisateurs` | nouveau code d'activation pour un matricule |
