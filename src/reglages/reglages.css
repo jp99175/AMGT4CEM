@@ -148,6 +148,18 @@ html[data-app="reglages"] body {
 .rgl-ic-poubelle { display: block; width: 20px; height: 23px; background: currentColor; -webkit-mask: center / contain no-repeat url(../annotate/icons/icone-poubelle.svg); mask: center / contain no-repeat url(../annotate/icons/icone-poubelle.svg); }
 .rgl-tableau .rgl-th-case { width: 28px; text-align: center; }
 .rgl-tableau tr.rgl-asupprimer .rgl-ro, .rgl-tableau tr.rgl-asupprimer .rgl-cell { text-decoration: line-through; }
+.rgl-ic.rgl-ic--aide { margin-left: auto; }
+.rgl-ic--aide svg { height: 23px; width: auto; }
+.rgl-aide-attributs { border: 1px solid var(--amgt-trait); border-radius: 8px; background: #fff; padding: 10px; margin: 0 0 10px; font-size: 14px; }
+.rgl-aide-attributs p { margin: 0 0 4px; }
+.rgl-avert { margin: 0 0 10px; padding: 6px 10px; border-radius: 6px; background: #fff3e0; color: #8a4b00; font-size: 13px; }
+.rgl-avis-suppr { margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: #fde8e8; color: #9b1c1c; font-size: 14px; }
+.rgl-legende { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; font-size: 13px; color: var(--amgt-second); }
+.rgl-legende__item { display: inline-flex; align-items: center; gap: 6px; }
+.rgl-legende__pastille { width: 18px; height: 14px; border-radius: 3px; border: 1px solid #c3c9d0; }
+.rgl-legende__pastille--sanscontour { background: #fde8e8; }
+.rgl-legende__pastille--attente { background: #eceff1; }
+.rgl-legende__pastille--modif { background: #fff8e1; }
 .rgl-confirmation { border: 1px solid #c62828; border-radius: 8px; background: #fff; padding: 10px; margin: 0 0 10px; font-size: 14px; }
 .rgl-confirmation p { margin: 0 0 6px; }
 .rgl-confirmation__liste { max-height: 30vh; overflow: auto; }

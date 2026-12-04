@@ -223,14 +223,14 @@ async function controlerContours(lignes) {
   const etiquettes = (nom, fichier, url) => essayer(fichier, async () => {
     if (!S) return (await (await lire(url)).json()).labels;
     const r = await S.lireEtiquettes(nom, url);
-    if (r2 && !r.r2) manques.push(`${fichier} (version du serveur : seule la copie publiée a été lue)`);
+    if (r2 && !r.r2 && !r.absent) manques.push(`${fichier} (serveur non lu)`);
     return r.data.labels;
   });
   const [zones, interstation, planches, synoptique, liens] = await Promise.all([
     essayer('zones à intégrer', async () => {
       if (!S) return (await (await lire(LIEUX_URL)).json()).lieux;
       const r = await S.lireLieux();
-      if (S.lieuxDansR2() && !r.r2) throw new Error('copie du dépôt');
+      if (S.lieuxDansR2() && (!r.r2 || r.copieDu)) throw new Error('serveur non lu'); // une copie gardée peut être dépassée
       return r.data.lieux;
     }),
     etiquettes('numeros-interstation', 'numéros de tronçon', AMGT4CEM_CONFIG.interstationLabelsUrl),
@@ -317,6 +317,34 @@ async function monter(conteneur) {
   const nCoches = h('span');
   btnCorbeille.append(h('span', { class: 'rgl-ic-poubelle', 'aria-hidden': 'true' }), nCoches);
   const zoneConfirm = h('div', {});
+  const avisSuppr = h('p', { class: 'rgl-avis-suppr', role: 'status', hidden: '' });
+  /* Mode d'emploi : replié derrière « ? ». */
+  const aide = h('div', { class: 'rgl-aide-attributs', id: 'rgl-aide-attributs', hidden: '' },
+    h('p', { text: 'Coller depuis un tableur : toucher une cellule, puis coller.' }),
+    h('p', { text: 'Plusieurs arrêts de même nom : séparer leurs références par « ; ».' }),
+    h('p', null, h('i', { text: 'Italique' }), document.createTextNode(' : nom repris de l\'autre langue, non enregistré.')),
+    h('p', { text: '« Cité dans » contrôle les numéros de tronçon, les références de planche, le synoptique et ses liens.' }));
+  const btnAide = h('button', { type: 'button', class: 'rgl-ic rgl-ic--aide', title: 'Aide', 'aria-label': 'Aide', 'aria-expanded': 'false', 'aria-controls': 'rgl-aide-attributs' });
+  btnAide.innerHTML = AMGT4CEM_Icones.svg('aide');
+  btnAide.addEventListener('click', () => { aide.hidden = !aide.hidden; btnAide.setAttribute('aria-expanded', String(!aide.hidden)); });
+  /* Sous le tableau : seules les couleurs présentes sont expliquées. */
+  const legende = h('div', { class: 'rgl-legende' });
+  const majLegende = (nModifiees) => {
+    const zone = [...absents.values()].some((a) => a.zone);
+    legende.textContent = '';
+    for (const [present, classe, texte] of [[nRouges() > 0, 'sanscontour', 'sans contour'], [zone, 'attente', 'zone à intégrer : à garder'], [nModifiees > 0, 'modif', 'modifié']]) {
+      if (present) legende.append(h('span', { class: 'rgl-legende__item' }, h('span', { class: `rgl-legende__pastille rgl-legende__pastille--${classe}`, 'aria-hidden': 'true' }), document.createTextNode(texte)));
+    }
+  };
+  /* Contrôle impossible ou partiel : une courte ligne, seulement dans ce cas. */
+  const avert = h('p', { class: 'rgl-avert', hidden: '' });
+  const majAvert = () => {
+    const texte = controle.erreur || [
+      controle.manques.length ? `Non contrôlé : ${controle.manques.join(', ')}.` : '',
+      !peutSupprimer && nRouges() ? 'Suppression indisponible pour le moment.' : '',
+    ].filter(Boolean).join(' ');
+    avert.textContent = texte; avert.hidden = !texte;
+  };
   const toutCocher = h('input', { type: 'checkbox', class: 'rgl-iz__case', 'aria-label': 'Cocher les lignes sans contour citées nulle part' });
   const btnExporter = h('button', { type: 'button', class: 'rgl-btn rgl-btn--petit', text: 'Exporter' });
   const compteur = h('span', { class: 'rgl-compteur' });
@@ -351,8 +379,10 @@ async function monter(conteneur) {
     const bloc = cochablesEnBloc();
     toutCocher.disabled = !bloc.length;
     toutCocher.checked = bloc.length > 0 && bloc.every((l) => coches.has(l.id));
-    compteur.textContent = `${visibles().length} ligne(s) affichée(s) sur ${lignes.length} — ${n} modifiée(s)${s ? `, ${s} à supprimer` : ''}, non enregistré`;
-    if (!n && !s) compteur.textContent = `${visibles().length} ligne(s) affichée(s) sur ${lignes.length}`;
+    compteur.textContent = `${visibles().length} ligne(s) affichée(s) sur ${lignes.length}${n ? ` — ${n} modifiée(s), non enregistré` : ''}`;
+    avisSuppr.hidden = !s;
+    avisSuppr.textContent = s ? `${s} élément${s > 1 ? 's' : ''} sélectionné${s > 1 ? 's' : ''} pour suppression : enregistrer pour confirmer.` : '';
+    majLegende(n);
   };
 
   const genreCellule = (l) => {
@@ -461,7 +491,7 @@ async function monter(conteneur) {
     for (const m of action) { if (marquer) aSupprimer.add(m.id); else aSupprimer.delete(m.id); }
     historique.push(action);
     coches.clear();
-    dire(marquer ? `${action.length} ligne(s) marquée(s) à supprimer. Rien n'est effacé avant la disquette.` : `${action.length} ligne(s) rétablie(s).`);
+    dire('');
     rendre();
   });
 
@@ -551,6 +581,7 @@ async function monter(conteneur) {
       rendre(); dire(frais.erreur || 'Les zones à intégrer n\'ont pas pu être lues : rien n\'a été enregistré.', 'erreur'); return;
     }
     controle = frais; absents = frais.absents;
+    majAvert();
     const refusees = [...aSupprimer].filter((id) => !estRouge(id));
     for (const id of refusees) aSupprimer.delete(id);
     for (const id of [...coches]) if (!estRouge(id)) coches.delete(id);
@@ -643,19 +674,15 @@ async function monter(conteneur) {
     }
   }
 
-  const avisContour = controle.erreur
-    ? h('p', { class: 'rgl-statut rgl-statut--erreur', text: controle.erreur })
-    : h('p', { class: 'rgl-note', text: `Rouge léger : identifiant sans contour dans le shapefile. Gris : objet en attente dans les zones à intégrer, entrée à garder. « Encore cité dans » regarde les numéros de tronçon, les références de planche, le synoptique et ses liens. ${peutSupprimer ? 'Pour supprimer : cocher des lignes rouges, toucher la corbeille, puis la disquette.' : 'La suppression demande la source R2 et la lecture des zones.'}${controle.manques.length ? ` Non contrôlé : ${controle.manques.join(', ')}.` : ''}` });
-
   construirePuces();
   rendre();
+  majAvert();
   ECRAN.modifs = () => nonEnvoyees().length > 0 || aSupprimer.size > 0; // lu par le bandeau (reglages.js) avant de quitter l'écran
   conteneur.append(
-    h('p', { class: 'rgl-note', text: 'Attributs des entités du shapefile. Coller depuis un tableur : cliquer dans une cellule puis coller (texte brut). Plusieurs lignes desservies = plusieurs arrêts de même nom : indiquer leurs références séparées par « ; ». Un nom FR ou NL vide s\'affiche en italique avec le nom de l\'autre langue, sans être enregistré.' }),
-    avisContour,
-    h('div', { class: 'rgl-barre' }, btnRetour, btnSauver, btnCorbeille, btnExporter, compteur),
-    puces, h('div', { class: 'rgl-recherche' }, champRecherche), statut, zoneConfirm,
-    h('div', { class: 'rgl-tableau-cadre' }, table));
+    h('div', { class: 'rgl-barre' }, btnRetour, btnSauver, btnCorbeille, btnExporter, btnAide, compteur),
+    aide, avert, puces, h('div', { class: 'rgl-recherche' }, champRecherche), statut, zoneConfirm, avisSuppr,
+    h('div', { class: 'rgl-tableau-cadre' }, table),
+    legende);
 }
 
 /** Écran proposé à Réglages > Avancé (ligne déclarée dans serveur.js, droit « attributs »). */

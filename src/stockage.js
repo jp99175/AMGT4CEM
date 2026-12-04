@@ -148,10 +148,10 @@ const AMGT4CEM_Stockage = {
     const copie = await this._copie(route);
     const d = await this._direct(route, copie ? this.DELAI : 0);
     if (d.ok) { await this._garder(route, d); return { fichier: d }; }
-    if (d.panne && copie) return copie.absent ? { fichier: null } : { fichier: copie, copieDu: copie.luLe };
+    if (d.panne && copie) return copie.absent ? { fichier: null, absent: true } : { fichier: copie, copieDu: copie.luLe };
     if (d.statut === 404) await this._noterAbsent(route);
     console.warn(`[AMGT4CEM] ${route} illisible dans R2 (${d.statut || 'serveur injoignable'}) : lecture du dépôt à la place.`);
-    return { fichier: null, panne: d.panne };
+    return { fichier: null, panne: d.panne, absent: d.statut === 404 };
   },
 
   /** Les cinq fichiers du shapefile, tous de la même origine : { fichiers: { ext: f } | null, copieDu, panne }. */
@@ -261,7 +261,11 @@ const AMGT4CEM_Stockage = {
       const m = /^\/geometries\/shapefile\/polygones\/([a-z]+)$/.exec(route);
       const lu = m ? await this._lireJeu() : await this._un(route);
       const fichier = m ? lu.fichiers && lu.fichiers[m[1]] : lu.fichier;
-      if (fichier) { if (lu.copieDu) this._signaler(lu.copieDu); return this._reponse(fichier); }
+      if (fichier) {
+        const r = this._reponse(fichier);
+        if (lu.copieDu) { this._signaler(lu.copieDu); r.copieDu = lu.copieDu; }
+        return r;
+      }
       if (lu.panne) this._signaler(null);
     }
     return fetch(url, init);
@@ -277,7 +281,7 @@ const AMGT4CEM_Stockage = {
     if (this.source() === 'r2' && !this._etat) await this.actualiser();
     const r = await this.fetch(`./data/lieux/lieux.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) throw new Error(`Lecture des zones impossible (HTTP ${r.status}).`);
-    return { data: await r.json(), etag: r.depuisR2 ? r.headers.get('ETag') : null, r2: !!r.depuisR2 };
+    return { data: await r.json(), etag: r.depuisR2 ? r.headers.get('ETag') : null, r2: !!r.depuisR2, copieDu: r.copieDu || null };
   },
 
   /** Écrit toutes les zones dans R2 (droit « plans ») ; `etagBase` = version lue. Refus 409 si quelqu'un a écrit entre-temps. Renvoie la nouvelle version (etag). */
@@ -309,6 +313,7 @@ const AMGT4CEM_Stockage = {
    * R2 n'a pas le fichier, le dépôt (`urlDepot`). `etag` (version de départ pour ecrireEtiquettes) vaut null quand la lecture vient du dépôt.
    */
   async lireEtiquettes(nom, urlDepot) {
+    let absent = false; // le fichier n'est pas dans R2 : la copie publiée est alors la bonne
     if (this._session() && this._serveur()) {
       const lu = await this._un(`/etiquettes/${nom}`);
       if (lu.fichier) {
@@ -316,10 +321,11 @@ const AMGT4CEM_Stockage = {
         return { data: JSON.parse(new TextDecoder().decode(lu.fichier.corps)), etag: lu.fichier.etag || null, r2: true };
       }
       if (lu.panne) this._signaler(null);
+      absent = !!lu.absent;
     }
     const r = await fetch(urlDepot, { cache: 'no-cache' });
     if (!r.ok) throw new Error(`Lecture impossible (${urlDepot}, HTTP ${r.status}).`);
-    return { data: await r.json(), etag: null, r2: false };
+    return { data: await r.json(), etag: null, r2: false, absent };
   },
 
   /** Écrit des étiquettes dans R2 (droit « plans ») ; `corps` : { labels, etagBase } ou { features }. Renvoie la nouvelle version (etag). */
