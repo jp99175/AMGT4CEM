@@ -79,6 +79,13 @@ Tant que `serverUrl` est vide, le plugin fonctionne comme avant : signalements s
 `npx wrangler dev --local` (avec un fichier `.dev.vars` contenant `SESSION_SECRET`, `ADMIN_BOOTSTRAP_CODE`, `DEPOT_CODE` éventuel, et `--var ALLOWED_ORIGINS:…` du site de test)
 simule R2 et le compteur. Vérifié ainsi : amorçage par première connexion, activation, connexion, blocage après échecs, dépôt authentifié (matricule noté), repli sur l'ancien code puis refus après activation, référence attribuée, renvoi idempotent, archive invalide.
 
+## Points de retour et historique (retours.js)
+
+Avant chaque grosse écriture du réseau (intégration au shapefile, dépôt, restauration, suppression d'attributs, retour) et à la
+demande, le serveur garde une photo de tout le réseau dans `prive/retours/` ; les 20 plus récentes et la dernière de chaque mois
+restent. Chaque modification est notée au moment où elle se fait, dans le journal du dernier point ; ces journaux restent tous.
+Écran : Réglages > Adaptations de plans > Points de retour (droit « plans »).
+
 ## Relire les dépôts
 
 Tableau de bord Cloudflare > R2 > `amgt4cem-depots`, ou `npx wrangler r2 object get amgt4cem-depots/prive/entrees/signalement-demande/2026-0001/fiche.json`.

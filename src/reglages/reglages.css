@@ -211,3 +211,19 @@ html[data-app="reglages"] body {
 .rgl-pied { margin-top: 28px; }
 .rgl-identite { margin: 0 0 6px; font-size: 13px; color: var(--amgt-second); }
 .rgl-lien { padding: 8px 0; background: none; border: none; color: #1565c0; font-size: 16px; text-decoration: underline; cursor: pointer; }
+
+/* Points de retour (retoursEcran.js) */
+.rgl-pr__liste > .rgl-row:first-child { border-top: none; }
+.rgl-pr .rgl-row__body { gap: 4px; }
+.rgl-pr .rgl-actions { justify-content: flex-start; margin: 4px 0 0; }
+.rgl-pr__detail summary { cursor: pointer; padding: 10px 0 4px; font-size: 14px; color: var(--amgt-petrole); }
+.rgl-pr__journal { font-size: 13px; overflow-wrap: anywhere; }
+.rgl-pr__journal p { margin: 4px 0; }
+.rgl-pr__evt { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 1px dashed var(--amgt-trait); }
+.rgl-pr__evt ul { margin: 2px 0 0; padding: 0 0 0 18px; max-height: 40vh; overflow: auto; }
+.rgl-pr__confirmation { border-color: var(--amgt-petrole); padding: 14px; }
+.rgl-pr__confirmation ul { margin: 0 0 8px; padding: 0 0 0 20px; }
+.rgl-pr__confirmation .rgl-input { margin: 4px 0 10px; }
+.rgl-pr__confirmation .rgl-btn:disabled { opacity: .45; cursor: default; }
+.rgl-pr__alerte { margin: 0 0 10px; padding: 10px 12px; border: 1px solid #e0b400; border-radius: 6px; background: #fff8e1; font-size: 14px; }
+.rgl-pr__creer { width: 100%; }

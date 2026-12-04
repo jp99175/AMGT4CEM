@@ -28,6 +28,14 @@
  *   POST /geometries/shapefile/<couche>/controler (plans)  contrôle zone par zone (contour, recoupement, genre, nom, doublon), sans écriture
  *   POST /geometries/shapefile/<couche>/appliquer (plans)  lot C partie 2 : zones vers le shapefile (↓) et objets retirés vers les zones (↑)
  *
+ * Points de retour et historique (04/12/2026, voir retours.js), droit « plans » :
+ *   GET  /geometries/retours                           liste des points (le plus récent d'abord) et dernier téléchargement
+ *   GET  /geometries/retours/historique[/<id|depart>]  modifications notées (toutes, ou celles qui suivent un point)
+ *   GET  /geometries/retours/<id>/photo                photo du réseau (un seul fichier)
+ *   POST /geometries/retours                           nouveau point à la demande
+ *   POST /geometries/retours/telechargement            { id } : note la dernière sauvegarde téléchargée
+ *   POST /geometries/retours/<id>/revenir              { mot: 'RETOUR' } : remet tout le réseau dans l'état du point
+ *
  * Étiquettes et repères des plans (03/12/2026), <nom> : reperes-planches, numeros-interstation, reperes-troncons,
  * rangés dans prive/attributs/<nom>.json (anciennes versions : prive/attributs/archive/<nom>/) :
  *   GET  /etiquettes/<nom>                             tout compte connecté, ETag, 304 ; 404 tant que rien n'y a été écrit
@@ -51,6 +59,7 @@
  */
 
 import { analyserDepot, composerDbf, composerShpShx, controlerContour, decoderContour, encoderContour, lireIdsDbf, lireJeu, memesOctets, trouverRecoupement } from './shapefile.js';
+import { MOTIF_ID, clePhoto, creerRetours, dateCourte, desassembler, differences, stable } from './retours.js';
 
 const COUCHES = ['polygones'];
 const EXTENSIONS = ['shp', 'shx', 'dbf', 'prj', 'cpg'];
@@ -82,6 +91,12 @@ const idDe = (prefixe, n) => `${prefixe}${String(n).padStart(6, '0')}`;
 // Valeurs fixées dans le code : les changer demande un redéploiement du Worker.
 export const CONSERVATION = { shapefile: 2, attributs: 1, depots: 2 };
 const CHAMPS_MODIFIABLES = ['genre', 'name_fr', 'name_nl', 'references', 'sheet_ref'];
+const LIBELLE_CHAMP = { genre: 'genre', name_fr: 'nom FR', name_nl: 'nom NL', references: 'références', sheet_ref: 'planche' };
+const LIBELLE_ATTRIBUTS = { 'ditp-diov': 'DITP-DIOV', 'plans-patrimoine': 'plans du patrimoine' };
+const LIBELLE_ETIQUETTES = { 'reperes-planches': 'repères de planches', 'numeros-interstation': 'numéros d\'interstation', 'reperes-troncons': 'repères de tronçons' };
+const valeurLisible = (v) => (v === null || v === undefined || v === '' ? '(vide)' : `« ${Array.isArray(v) ? v.join(', ') : v} »`);
+const pluriel = (n, mot, mots) => `${n} ${n > 1 ? mots : mot}`;
+const avecNom = (id, nom) => (nom ? `${id} · ${nom}` : id);
 const MAX_CHANGEMENTS = 500;
 
 /** Horodatage de version à l'heure de Bruxelles : vAAAAMMJJ_HHMMSS. */
@@ -266,6 +281,44 @@ export async function planSauvegardes(env) {
 export function creerRoutesGeometries(ctx) {
   const { HttpError, intervenantCourant, exigerDroit, compteur, lireJson } = ctx;
 
+  /** Les fichiers qui forment « tout le réseau » : ceux que la photo d'un point de retour contient. */
+  async function listerFichiersReseau(env) {
+    const cur = await lirePointeur(env, 'polygones');
+    const liste = EXTENSIONS.map((ext) => ({ nom: `shapefile/polygones.${ext}`, cle: cur && cur.pointeur.fichiers.includes(ext) ? cleFichier('polygones', cur.pointeur.version, ext) : null }));
+    for (const n of ATTRIBUTS) liste.push({ nom: `attributs/${n}.json`, cle: cleAttributs(n) });
+    liste.push({ nom: 'lieux.json', cle: CLE_LIEUX });
+    for (const n of [...ETIQUETTES, REPERES]) liste.push({ nom: `etiquettes/${n}.json`, cle: cleAttributs(n) });
+    return liste;
+  }
+
+  const retours = creerRetours({
+    HttpError, nomVersion, archivesAGarder, listerFichiers: listerFichiersReseau,
+    prochainP: async (env) => (await compteur(env, { action: 'etat' })).etat.identifiants.P,
+  });
+
+  /** Écarts entre deux jeux de contours : identifiants ajoutés, modifiés, retirés. */
+  function ecartsContours(avant, apres) {
+    const a = new Map(avant.objets.map((o) => [o.id, o.contenu]));
+    const b = new Map(apres.objets.map((o) => [o.id, o.contenu]));
+    return {
+      ajoutes: [...b.keys()].filter((id) => !a.has(id)),
+      modifies: [...b.keys()].filter((id) => a.has(id) && !memesOctets(a.get(id), b.get(id))),
+      retires: [...a.keys()].filter((id) => !b.has(id)),
+    };
+  }
+
+  /** Note les modifications des zones dessinées (rien si elles sont identiques). */
+  async function noterZones(env, matricule, avant, apres) {
+    const e = differences(avant, apres);
+    const total = e.ajoutes.length + e.modifies.length + e.retires.length;
+    if (!total) return;
+    const nom = (lieux, c) => (lieux[c] && lieux[c].nom) || c;
+    await retours.noter(env, matricule, {
+      action: 'zones', titre: `Zones dessinées : ${pluriel(total, 'zone touchée', 'zones touchées')}`,
+      lignes: [...e.ajoutes.map((c) => `Zone dessinée : ${nom(apres, c)}`), ...e.modifies.map((c) => `Zone modifiée : ${nom(apres, c)}`), ...e.retires.map((c) => `Zone supprimée : ${nom(avant, c)}`)],
+    }, { zonesDessinees: e.ajoutes.length, zonesModifiees: e.modifies.length, zonesSupprimees: e.retires.length });
+  }
+
   async function lireSource(env) {
     const o = await env.DEPOTS.get(SOURCE_KEY);
     if (!o) return { source: 'depot' };
@@ -319,10 +372,16 @@ export function creerRoutesGeometries(ctx) {
     return lireJeu(f);
   }
 
+  /**
+   * Réserve un nom de version (écriture conditionnelle d'un .shp vide, rempli ensuite). Deux écritures lancées dans la même
+   * seconde ne doivent jamais écrire les mêmes fichiers : celle qui échoue effacerait la version de celle qui a réussi.
+   */
   async function nomVersionLibre(env, couche) {
-    let version = nomVersion();
-    for (let n = 2; await env.DEPOTS.head(cleFichier(couche, version, 'shp')); n++) version = `${nomVersion()}_${n}`;
-    return version;
+    for (let n = 1; n <= 50; n++) {
+      const version = n === 1 ? nomVersion() : `${nomVersion()}_${n}`;
+      if (await env.DEPOTS.put(cleFichier(couche, version, 'shp'), new Uint8Array(0), { onlyIf: { etagDoesNotMatch: '*' } })) return version;
+    }
+    throw new HttpError(409, 'Trop d\'écritures en même temps ; réessayez dans un instant.');
   }
 
   /** Ajoute des entrées vides pour de nouveaux identifiants dans un fichier d'attributs (archive + écriture conditionnelle). */
@@ -429,44 +488,55 @@ export function creerRoutesGeometries(ctx) {
     if (ancienne && !(d.confirmations && d.confirmations.versionAncienne)) manque.push('versionAncienne');
     if (manque.length) return { status: 409, body: { erreur: 'Confirmation manquante : rien n\'a été enregistré.', manque, resume } };
 
-    // ---- écriture : identifiants, fichiers de la version, attributs des nouveaux objets, pointeur en dernier
-    const ids = depose.objets.map((o) => o.id);
-    let nouveaux = [];
-    if (analyse.sansId.length) {
-      nouveaux = prefixe === 'P'
-        ? (await compteur(env, { action: 'reserver', prefixe: 'P', n: analyse.sansId.length })).ids
-        : analyse.sansId.map((_, i) => idDe('T', prochainT + i));
-      analyse.sansId.forEach((pos, i) => { ids[pos] = nouveaux[i]; });
-    }
-    const valeursNouveaux = {};
-    analyse.sansId.forEach((pos, i) => {
-      const o = depose.objets[pos]; const v = {};
-      if (o.genre) v.genre = o.genre;
-      if (o.nom_fr) v.name_fr = o.nom_fr;
-      if (o.nom_nl) v.name_nl = o.nom_nl;
-      valeursNouveaux[nouveaux[i]] = v;
+    // ---- écriture : point de retour, identifiants, fichiers de la version, attributs des nouveaux objets, pointeur en dernier
+    const corps = await retours.avecPoint(env, u.matricule, 'depot', 'Avant dépôt d\'un shapefile', async (point) => {
+      const ids = depose.objets.map((o) => o.id);
+      let nouveaux = [];
+      if (analyse.sansId.length) {
+        nouveaux = prefixe === 'P'
+          ? (await compteur(env, { action: 'reserver', prefixe: 'P', n: analyse.sansId.length })).ids
+          : analyse.sansId.map((_, i) => idDe('T', prochainT + i));
+        analyse.sansId.forEach((pos, i) => { ids[pos] = nouveaux[i]; });
+      }
+      const valeursNouveaux = {};
+      analyse.sansId.forEach((pos, i) => {
+        const o = depose.objets[pos]; const v = {};
+        if (o.genre) v.genre = o.genre;
+        if (o.nom_fr) v.name_fr = o.nom_fr;
+        if (o.nom_nl) v.name_nl = o.nom_nl;
+        valeursNouveaux[nouveaux[i]] = v;
+      });
+      const lignes = ids.map((id) => {
+        const e = att['ditp-diov'].entites[id] || att['plans-patrimoine'].entites[id] || valeursNouveaux[id] || {};
+        return { id, genre: e.genre, nom_fr: e.name_fr, nom_nl: e.name_nl };
+      });
+      const { shp, shx } = composerShpShx(depose.objets.map((o) => o.contenu));
+      const { dbf, coupes } = composerDbf(lignes);
+      const version = await nomVersionLibre(env, couche);
+      const contenu = { shp, shx, dbf, prj: f.prj, cpg: new TextEncoder().encode('1252') };
+      for (const ext of EXTENSIONS) await env.DEPOTS.put(cleFichier(couche, version, ext), contenu[ext], { httpMetadata: { contentType: TYPES[ext] } });
+      // Le fichier reçu est relu pour vérification avant que quoi que ce soit devienne visible.
+      try { const relu = await lireJeuR2(env, couche, version); if (relu.objets.length !== ids.length || relu.objets.some((o, i) => o.id !== ids[i])) throw new Error('relecture différente'); } catch (err) { await supprimerVersion(env, couche, version); throw new HttpError(500, 'La relecture de vérification a échoué : rien n\'a été enregistré.'); }
+      if (d.zip) await env.DEPOTS.put(cleZip(couche, version), deBase64(d.zip, 'zip'), { httpMetadata: { contentType: 'application/zip' } });
+      // Les attributs des nouveaux objets viennent du fichier déposé (GENRE, NOM_FR, NOM_NL) ; ceux des objets existants restent ceux de la base.
+      if (nouveaux.length && prefixe === 'P') { await ajouterEntrees(env, 'ditp-diov', nouveaux, u.matricule, valeursNouveaux); point.aEcrit = true; }
+      const pointeur = { version, origine: (cur && cur.pointeur.origine) || version, fichiers: EXTENSIONS, objets: ids.length, date: new Date().toISOString(), par: u.matricule, deposePar, source: 'depot', prochainT: prefixe === 'T' ? prochainT + nouveaux.length : prochainT };
+      const journal = { version, date: pointeur.date, par: u.matricule, deposePar, source: 'depot', nomZip: typeof d.nomZip === 'string' ? d.nomZip.slice(0, 200) : null, versionBase, versionPrecedente: cur ? cur.pointeur.version : null, objets: ids.length, attribues: nouveaux, doublons: resume.doublons, disparus: analyse.disparus, modifies: analyse.modifies.length, inchanges: analyse.inchanges, valeursCoupees: coupes };
+      if (!(await basculer(env, couche, cur, pointeur, journal))) {
+        await supprimerVersion(env, couche, version);
+        throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé. Rouvrez l\'écran et recommencez.');
+      }
+      point.aEcrit = true;
+      return {
+        reponse: { version, objets: ids.length, attribues: nouveaux, disparus: analyse.disparus.length, modifies: analyse.modifies.length, inchanges: analyse.inchanges, valeursCoupees: coupes, etat: await etat(env) },
+        evenement: {
+          action: 'depot', titre: `Shapefile déposé (déposé par ${deposePar})`,
+          lignes: [...nouveaux.map((id) => `Ajouté : ${avecNom(id, valeursNouveaux[id] && valeursNouveaux[id].name_fr)}`), ...resume.listeModifies.map((x) => `Contour modifié : ${avecNom(x.id, x.nom)}`), ...resume.listeDisparus.map((x) => `Retiré : ${avecNom(x.id, x.nom)}`)],
+        },
+        comptes: { contoursModifies: analyse.modifies.length, objetsAjoutes: nouveaux.length, objetsRetires: analyse.disparus.length },
+      };
     });
-    const lignes = ids.map((id) => {
-      const e = att['ditp-diov'].entites[id] || att['plans-patrimoine'].entites[id] || valeursNouveaux[id] || {};
-      return { id, genre: e.genre, nom_fr: e.name_fr, nom_nl: e.name_nl };
-    });
-    const { shp, shx } = composerShpShx(depose.objets.map((o) => o.contenu));
-    const { dbf, coupes } = composerDbf(lignes);
-    const version = await nomVersionLibre(env, couche);
-    const contenu = { shp, shx, dbf, prj: f.prj, cpg: new TextEncoder().encode('1252') };
-    for (const ext of EXTENSIONS) await env.DEPOTS.put(cleFichier(couche, version, ext), contenu[ext], { httpMetadata: { contentType: TYPES[ext] } });
-    // Le fichier reçu est relu pour vérification avant que quoi que ce soit devienne visible.
-    try { const relu = await lireJeuR2(env, couche, version); if (relu.objets.length !== ids.length || relu.objets.some((o, i) => o.id !== ids[i])) throw new Error('relecture différente'); } catch (err) { await supprimerVersion(env, couche, version); throw new HttpError(500, 'La relecture de vérification a échoué : rien n\'a été enregistré.'); }
-    if (d.zip) await env.DEPOTS.put(cleZip(couche, version), deBase64(d.zip, 'zip'), { httpMetadata: { contentType: 'application/zip' } });
-    // Les attributs des nouveaux objets viennent du fichier déposé (GENRE, NOM_FR, NOM_NL) ; ceux des objets existants restent ceux de la base.
-    if (nouveaux.length && prefixe === 'P') await ajouterEntrees(env, 'ditp-diov', nouveaux, u.matricule, valeursNouveaux);
-    const pointeur = { version, origine: (cur && cur.pointeur.origine) || version, fichiers: EXTENSIONS, objets: ids.length, date: new Date().toISOString(), par: u.matricule, deposePar, source: 'depot', prochainT: prefixe === 'T' ? prochainT + nouveaux.length : prochainT };
-    const journal = { version, date: pointeur.date, par: u.matricule, deposePar, source: 'depot', nomZip: typeof d.nomZip === 'string' ? d.nomZip.slice(0, 200) : null, versionBase, versionPrecedente: cur ? cur.pointeur.version : null, objets: ids.length, attribues: nouveaux, doublons: resume.doublons, disparus: analyse.disparus, modifies: analyse.modifies.length, inchanges: analyse.inchanges, valeursCoupees: coupes };
-    if (!(await basculer(env, couche, cur, pointeur, journal))) {
-      await supprimerVersion(env, couche, version);
-      throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé. Rouvrez l\'écran et recommencez.');
-    }
-    return { status: 200, body: { version, objets: ids.length, attribues: nouveaux, disparus: analyse.disparus.length, modifies: analyse.modifies.length, inchanges: analyse.inchanges, valeursCoupees: coupes, etat: await etat(env) } };
+    return { status: 200, body: corps };
   }
 
   async function restaurer(env, u, couche, d) {
@@ -479,15 +549,78 @@ export function creerRoutesGeometries(ctx) {
     for (const ext of EXTENSIONS) if (await env.DEPOTS.head(cleFichier(couche, version, ext))) exts.push(ext);
     if (!OBLIGATOIRES.every((e) => exts.includes(e))) throw new HttpError(404, 'Cette version n\'existe plus (supprimée par la règle de conservation).');
     const jeu = await lireJeuR2(env, couche, version);
-    const neuve = await nomVersionLibre(env, couche);
-    for (const ext of exts) {
-      const o = await env.DEPOTS.get(cleFichier(couche, version, ext));
-      await env.DEPOTS.put(cleFichier(couche, neuve, ext), await o.arrayBuffer(), { httpMetadata: { contentType: TYPES[ext] } });
-    }
-    const pointeur = { ...cur.pointeur, version: neuve, fichiers: exts, objets: jeu.objets.length, date: new Date().toISOString(), par: u.matricule, deposePar: null, source: 'restauration', restaureDepuis: version };
-    const journal = { version: neuve, date: pointeur.date, par: u.matricule, deposePar: null, source: 'restauration', restaureDepuis: version, versionPrecedente: cur.pointeur.version, objets: jeu.objets.length };
-    if (!(await basculer(env, couche, cur, pointeur, journal))) { await supprimerVersion(env, couche, neuve); throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé.'); }
-    return { status: 200, body: { version: neuve, restaureDepuis: version, objets: jeu.objets.length, etat: await etat(env) } };
+    const ecarts = ecartsContours(await lireJeuR2(env, couche, cur.pointeur.version), jeu);
+    const corps = await retours.avecPoint(env, u.matricule, 'restauration', 'Avant restauration d\'anciens contours', async (point) => {
+      const neuve = await nomVersionLibre(env, couche);
+      for (const ext of exts) {
+        const o = await env.DEPOTS.get(cleFichier(couche, version, ext));
+        await env.DEPOTS.put(cleFichier(couche, neuve, ext), await o.arrayBuffer(), { httpMetadata: { contentType: TYPES[ext] } });
+      }
+      const pointeur = { ...cur.pointeur, version: neuve, fichiers: exts, objets: jeu.objets.length, date: new Date().toISOString(), par: u.matricule, deposePar: null, source: 'restauration', restaureDepuis: version };
+      const journal = { version: neuve, date: pointeur.date, par: u.matricule, deposePar: null, source: 'restauration', restaureDepuis: version, versionPrecedente: cur.pointeur.version, objets: jeu.objets.length };
+      if (!(await basculer(env, couche, cur, pointeur, journal))) { await supprimerVersion(env, couche, neuve); throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé.'); }
+      point.aEcrit = true;
+      return {
+        reponse: { version: neuve, restaureDepuis: version, objets: jeu.objets.length, etat: await etat(env) },
+        evenement: {
+          action: 'restauration', titre: `Contours repris de la version ${version}`,
+          lignes: [...ecarts.ajoutes.map((id) => `Revenu : ${id}`), ...ecarts.modifies.map((id) => `Contour repris : ${id}`), ...ecarts.retires.map((id) => `Retiré : ${id}`)],
+        },
+        comptes: { contoursModifies: ecarts.modifies.length, objetsAjoutes: ecarts.ajoutes.length, objetsRetires: ecarts.retires.length },
+      };
+    });
+    return { status: 200, body: corps };
+  }
+
+  /**
+   * Remet tout le réseau dans l'état d'un point de retour. L'état actuel est d'abord gardé dans un nouveau point.
+   * Le pointeur du shapefile bascule en premier (verrou : si quelqu'un a écrit entre-temps, rien n'est touché), puis les autres
+   * fichiers, chacun à condition de n'avoir pas changé depuis la photo de l'état actuel. Les compteurs ne reculent pas.
+   */
+  async function revenir(env, u, id, d) {
+    if (d.mot !== 'RETOUR') throw new HttpError(400, 'Écrivez RETOUR pour confirmer.');
+    let photo;
+    try { photo = desassembler(await retours.lirePhoto(env, id)); } catch (err) { if (err.status) throw err; throw new HttpError(500, `La photo de ce point est illisible (${err.message}) : rien n'a été remplacé.`); }
+    const f = {};
+    for (const ext of EXTENSIONS) { const o = photo.fichiers.get(`shapefile/polygones.${ext}`); if (o) f[ext] = o; }
+    if (!OBLIGATOIRES.every((e) => f[e])) throw new HttpError(409, 'Ce point ne contient pas de shapefile complet : rien n\'a été remplacé.');
+    let verif;
+    try { verif = verifierShapefile(f); } catch (err) { throw new HttpError(500, `Le shapefile de ce point est refusé au contrôle (${err.message}) : rien n'a été remplacé.`); }
+    const cur = await lirePointeur(env, 'polygones');
+    if (!cur) throw new HttpError(409, 'Le vrai shapefile n\'est pas dans R2.');
+    const ecarts = ecartsContours(await lireJeuR2(env, 'polygones', cur.pointeur.version), lireJeu(f));
+    const quand = dateCourte(photo.entete.date);
+    const corps = await retours.avecPoint(env, u.matricule, 'retour', `Avant retour au ${quand}`, async (point) => {
+      const version = await nomVersionLibre(env, 'polygones');
+      const exts = Object.keys(f);
+      for (const ext of exts) await env.DEPOTS.put(cleFichier('polygones', version, ext), f[ext], { httpMetadata: { contentType: TYPES[ext] } });
+      const pointeur = { ...cur.pointeur, version, fichiers: exts, objets: verif.objets, date: new Date().toISOString(), par: u.matricule, deposePar: null, source: 'retour', restaureDepuis: id };
+      const journal = { version, date: pointeur.date, par: u.matricule, deposePar: null, source: 'retour', restaureDepuis: id, versionPrecedente: cur.pointeur.version, objets: verif.objets };
+      if (!(await basculer(env, 'polygones', cur, pointeur, journal))) { await supprimerVersion(env, 'polygones', version); throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé. Recommencez.'); }
+      point.aEcrit = true;
+      const remis = []; const manques = [];
+      for (const actuel of point.fichiers) {
+        if (actuel.nom.startsWith('shapefile/') || !photo.fichiers.has(actuel.nom)) continue;
+        const voulu = photo.fichiers.get(actuel.nom);
+        if (voulu ? actuel.octets && memesOctets(voulu, actuel.octets) : !actuel.octets) continue; // déjà dans le bon état
+        try {
+          if (!voulu) await env.DEPOTS.delete(actuel.cle);
+          else if (!(await env.DEPOTS.put(actuel.cle, voulu, { httpMetadata: { contentType: 'application/json' }, onlyIf: actuel.etag ? { etagMatches: actuel.etag } : { etagDoesNotMatch: '*' } }))) throw new Error('modifié pendant le retour');
+          remis.push(actuel.nom);
+        } catch (err) { console.error('retour', actuel.nom, err); manques.push(actuel.nom); }
+      }
+      const avertissement = manques.length ? `Retour incomplet : ${manques.join(', ')} n'a pas été remis (modifié pendant l'opération). L'état d'avant est gardé dans le nouveau point ; recommencez.` : null;
+      return {
+        reponse: { version, objets: verif.objets, remis, manques, avertissement, etat: await etat(env) },
+        evenement: {
+          action: 'retour', titre: `Retour au point du ${quand}${manques.length ? ' (incomplet)' : ''}`,
+          lignes: [...ecarts.ajoutes.map((x) => `Objet revenu : ${x}`), ...ecarts.modifies.map((x) => `Contour repris : ${x}`), ...ecarts.retires.map((x) => `Objet retiré : ${x}`), ...remis.map((n) => `Fichier remis : ${n}`), ...manques.map((n) => `Non remis : ${n}`)],
+        },
+        comptes: { retours: 1 },
+        cible: id,
+      };
+    });
+    return { status: 200, body: corps };
   }
 
   async function historique(env, couche) {
@@ -538,17 +671,19 @@ export function creerRoutesGeometries(ctx) {
     const nu = (e) => String(e).replace(/^W\//, '');
     const o = await env.DEPOTS.get(cle);
     if (o ? !etagBase || nu(o.httpEtag) !== nu(etagBase) : !!etagBase) throw new HttpError(409, conflit);
-    let cleArchive = null;
+    let cleArchive = null; let avant = null;
     if (o) {
       let version = nomVersion();
       for (let n = 2; await env.DEPOTS.head(`${prefixeArchives(nom)}${version}.json`); n++) version = `${nomVersion()}_${n}`;
       cleArchive = `${prefixeArchives(nom)}${version}.json`;
-      await env.DEPOTS.put(cleArchive, await o.text(), { httpMetadata: { contentType: 'application/json' } });
+      const brut = await o.text();
+      try { avant = JSON.parse(brut); } catch (err) { avant = null; }
+      await env.DEPOTS.put(cleArchive, brut, { httpMetadata: { contentType: 'application/json' } });
     }
     const ecrit = await env.DEPOTS.put(cle, JSON.stringify(contenu), { httpMetadata: { contentType: 'application/json' }, onlyIf: o ? { etagMatches: o.etag } : { etagDoesNotMatch: '*' } });
     if (!ecrit) { if (cleArchive) await env.DEPOTS.delete(cleArchive); throw new HttpError(409, conflit); }
     if (cleArchive) await purgerArchives(env, nom);
-    return ecrit.httpEtag;
+    return { etag: ecrit.httpEtag, avant };
   }
 
   /** Contrôle de forme d'un fichier de zones { lieux: { SLUG: { nom, ... } } } ; renvoie la liste des problèmes. */
@@ -667,70 +802,83 @@ export function creerRoutesGeometries(ctx) {
     if (d.apercu) return { status: 200, body: { apercu: true, resume } };
     if (resume.objetsApres < 1) throw new HttpError(400, 'Le fichier ne peut pas devenir vide.');
 
-    // ---- écriture
-    let attribues = [];
-    if (neufs.length) {
-      attribues = reel ? (await compteur(env, { action: 'reserver', prefixe: 'P', n: neufs.length })).ids : neufs.map((_, i) => idDe('T', prochainT + i));
-      neufs.forEach((x, i) => { x.id = attribues[i]; });
-    }
-    const retire = new Set(retraits);
-    const gardes = courant.objets.filter((o) => !retire.has(o.id));
-    const objets = [...gardes.map((o) => ({ id: o.id, contenu: o.contenu })), ...prets.map((x) => ({ id: x.id, contenu: x.contenu }))];
-    const valeursZone = new Map(prets.map((x) => [x.id, { genre: x.z.genre, name_fr: x.z.nom, name_nl: x.z.name_nl, references: x.z.references, ids_externes: x.z.ids_externes }]));
-    const lignes = objets.map((o) => {
-      if (valeursZone.has(o.id)) { const v = valeursZone.get(o.id); return { id: o.id, genre: v.genre, nom_fr: v.name_fr, nom_nl: v.name_nl }; }
-      const e = att['ditp-diov'].entites[o.id] || att['plans-patrimoine'].entites[o.id] || {};
-      return { id: o.id, genre: e.genre, nom_fr: e.name_fr, nom_nl: e.name_nl };
-    });
-    const { shp, shx } = composerShpShx(objets.map((o) => o.contenu));
-    const { dbf, coupes } = composerDbf(lignes);
-    const version = await nomVersionLibre(env, couche);
-    const anciens = new Map();
-    for (const ext of ['prj', 'cpg']) {
-      const o = await env.DEPOTS.get(cleFichier(couche, cur.pointeur.version, ext));
-      anciens.set(ext, o ? new Uint8Array(await o.arrayBuffer()) : null);
-    }
-    if (!anciens.get('prj')) throw new HttpError(500, 'Le fichier .prj de la version courante est introuvable.');
-    const contenu = { shp, shx, dbf, prj: anciens.get('prj'), cpg: new TextEncoder().encode('1252') };
-    for (const ext of EXTENSIONS) await env.DEPOTS.put(cleFichier(couche, version, ext), contenu[ext], { httpMetadata: { contentType: TYPES[ext] } });
-    try { const relu = await lireJeuR2(env, couche, version); if (relu.objets.length !== objets.length || relu.objets.some((o, i) => o.id !== objets[i].id)) throw new Error('relecture différente'); } catch (err) { await supprimerVersion(env, couche, version); throw new HttpError(500, 'La relecture de vérification a échoué : rien n\'a été enregistré.'); }
-    if (reel && prets.length) {
-      const valeurs = {};
-      for (const [id, v] of valeursZone) { const o = {}; for (const [k, x] of Object.entries(v)) if (x !== undefined) o[k] = x; valeurs[id] = o; }
-      await ajouterEntrees(env, 'ditp-diov', prets.map((x) => x.id), u.matricule, valeurs);
-    }
-    const pointeur = { version, origine: cur.pointeur.origine || version, fichiers: EXTENSIONS, objets: objets.length, date: new Date().toISOString(), par: u.matricule, deposePar: null, source: 'application', prochainT: prefixe === 'T' ? prochainT + attribues.length : prochainT };
-    const journal = { version, date: pointeur.date, par: u.matricule, deposePar: null, source: 'application', versionPrecedente: cur.pointeur.version, objets: objets.length, attribues, ajoutes: prets.map((x) => ({ cle: x.cle, nom: x.z.nom, id: x.id })), retires: retraits, valeursCoupees: coupes, zonesTouchees: reel };
-    if (!(await basculer(env, couche, cur, pointeur, journal))) {
-      await supprimerVersion(env, couche, version);
-      throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé. Rouvrez l\'écran et recommencez.');
-    }
-    // ---- zones (vrai réseau seulement) : les zones intégrées partent, les objets retirés reviennent avec leur identifiant
-    let zonesAJour = true; let avertissement = null;
-    if (reel) {
-      try {
-        const rings = new Map(retraits.map((id) => [id, decoderContour(courant.objets.find((o) => o.id === id).contenu)]));
-        await modifierLieux(env, u.matricule, (data) => {
-          const lieux = { ...(data.lieux || {}) };
-          for (const x of prets) delete lieux[x.cle];
-          for (const id of retraits) {
-            if (Object.values(lieux).some((z) => z.id_shapefile === id)) continue;
-            const e = att['ditp-diov'].entites[id] || {};
-            const nom = e.name_fr || e.name_nl || id;
-            let slug = slugDe(nom); if (lieux[slug]) slug = `${slug}-${id}`.slice(0, 80);
-            const lignesZone = rings.get(id);
-            const z = { nom, name_nl: e.name_nl, references: e.references, genre: e.genre || 'autre', tolerance_m: 5, id_shapefile: id, ids_externes: e.ids_externes, objets: [{ id, couche: 'Shapefile', code: 'SHAPEFILE', type: 'Surface', lignes: lignesZone }], contour_methode: 'surfaces', contour: lignesZone };
-            for (const k of Object.keys(z)) if (z[k] === undefined) delete z[k];
-            lieux[slug] = z;
-          }
-          return { ...data, lieux };
-        });
-      } catch (err) {
-        zonesAJour = false; avertissement = `La version du shapefile est enregistrée, mais les zones n'ont pas pu être mises à jour (${err.message}). Les zones intégrées restent visibles ; ne les intégrez pas une seconde fois.`;
-        console.error('zones après application', err);
+    // ---- écriture, précédée d'un point de retour
+    const corps = await retours.avecPoint(env, u.matricule, 'appliquer', 'Avant intégration au shapefile', async (point) => {
+      let attribues = [];
+      if (neufs.length) {
+        attribues = reel ? (await compteur(env, { action: 'reserver', prefixe: 'P', n: neufs.length })).ids : neufs.map((_, i) => idDe('T', prochainT + i));
+        neufs.forEach((x, i) => { x.id = attribues[i]; });
       }
-    }
-    return { status: 200, body: { version, objets: objets.length, attribues, ajoutes: prets.length, retires: retraits.length, valeursCoupees: coupes, zonesAJour, avertissement, etat: await etat(env) } };
+      const retire = new Set(retraits);
+      const gardes = courant.objets.filter((o) => !retire.has(o.id));
+      const objets = [...gardes.map((o) => ({ id: o.id, contenu: o.contenu })), ...prets.map((x) => ({ id: x.id, contenu: x.contenu }))];
+      const valeursZone = new Map(prets.map((x) => [x.id, { genre: x.z.genre, name_fr: x.z.nom, name_nl: x.z.name_nl, references: x.z.references, ids_externes: x.z.ids_externes }]));
+      const lignes = objets.map((o) => {
+        if (valeursZone.has(o.id)) { const v = valeursZone.get(o.id); return { id: o.id, genre: v.genre, nom_fr: v.name_fr, nom_nl: v.name_nl }; }
+        const e = att['ditp-diov'].entites[o.id] || att['plans-patrimoine'].entites[o.id] || {};
+        return { id: o.id, genre: e.genre, nom_fr: e.name_fr, nom_nl: e.name_nl };
+      });
+      const { shp, shx } = composerShpShx(objets.map((o) => o.contenu));
+      const { dbf, coupes } = composerDbf(lignes);
+      const version = await nomVersionLibre(env, couche);
+      const anciens = new Map();
+      for (const ext of ['prj', 'cpg']) {
+        const o = await env.DEPOTS.get(cleFichier(couche, cur.pointeur.version, ext));
+        anciens.set(ext, o ? new Uint8Array(await o.arrayBuffer()) : null);
+      }
+      if (!anciens.get('prj')) throw new HttpError(500, 'Le fichier .prj de la version courante est introuvable.');
+      const contenu = { shp, shx, dbf, prj: anciens.get('prj'), cpg: new TextEncoder().encode('1252') };
+      for (const ext of EXTENSIONS) await env.DEPOTS.put(cleFichier(couche, version, ext), contenu[ext], { httpMetadata: { contentType: TYPES[ext] } });
+      try { const relu = await lireJeuR2(env, couche, version); if (relu.objets.length !== objets.length || relu.objets.some((o, i) => o.id !== objets[i].id)) throw new Error('relecture différente'); } catch (err) { await supprimerVersion(env, couche, version); throw new HttpError(500, 'La relecture de vérification a échoué : rien n\'a été enregistré.'); }
+      if (reel && prets.length) {
+        const valeurs = {};
+        for (const [id, v] of valeursZone) { const o = {}; for (const [k, x] of Object.entries(v)) if (x !== undefined) o[k] = x; valeurs[id] = o; }
+        await ajouterEntrees(env, 'ditp-diov', prets.map((x) => x.id), u.matricule, valeurs);
+        point.aEcrit = true;
+      }
+      const pointeur = { version, origine: cur.pointeur.origine || version, fichiers: EXTENSIONS, objets: objets.length, date: new Date().toISOString(), par: u.matricule, deposePar: null, source: 'application', prochainT: prefixe === 'T' ? prochainT + attribues.length : prochainT };
+      const journal = { version, date: pointeur.date, par: u.matricule, deposePar: null, source: 'application', versionPrecedente: cur.pointeur.version, objets: objets.length, attribues, ajoutes: prets.map((x) => ({ cle: x.cle, nom: x.z.nom, id: x.id })), retires: retraits, valeursCoupees: coupes, zonesTouchees: reel };
+      if (!(await basculer(env, couche, cur, pointeur, journal))) {
+        await supprimerVersion(env, couche, version);
+        throw new HttpError(409, 'Un autre enregistrement a eu lieu en même temps : rien n\'a été remplacé. Rouvrez l\'écran et recommencez.');
+      }
+      point.aEcrit = true;
+      // ---- zones (vrai réseau seulement) : les zones intégrées partent, les objets retirés reviennent avec leur identifiant
+      let zonesAJour = true; let avertissement = null;
+      if (reel) {
+        try {
+          const rings = new Map(retraits.map((id) => [id, decoderContour(courant.objets.find((o) => o.id === id).contenu)]));
+          await modifierLieux(env, u.matricule, (data) => {
+            const lieux = { ...(data.lieux || {}) };
+            for (const x of prets) delete lieux[x.cle];
+            for (const id of retraits) {
+              if (Object.values(lieux).some((z) => z.id_shapefile === id)) continue;
+              const e = att['ditp-diov'].entites[id] || {};
+              const nom = e.name_fr || e.name_nl || id;
+              let slug = slugDe(nom); if (lieux[slug]) slug = `${slug}-${id}`.slice(0, 80);
+              const lignesZone = rings.get(id);
+              const z = { nom, name_nl: e.name_nl, references: e.references, genre: e.genre || 'autre', tolerance_m: 5, id_shapefile: id, ids_externes: e.ids_externes, objets: [{ id, couche: 'Shapefile', code: 'SHAPEFILE', type: 'Surface', lignes: lignesZone }], contour_methode: 'surfaces', contour: lignesZone };
+              for (const k of Object.keys(z)) if (z[k] === undefined) delete z[k];
+              lieux[slug] = z;
+            }
+            return { ...data, lieux };
+          });
+        } catch (err) {
+          zonesAJour = false; avertissement = `La version du shapefile est enregistrée, mais les zones n'ont pas pu être mises à jour (${err.message}). Les zones intégrées restent visibles ; ne les intégrez pas une seconde fois.`;
+          console.error('zones après application', err);
+        }
+      }
+      const nomRetire = (id) => avecNom(id, genreNom(id, att).nom);
+      return {
+        reponse: { version, objets: objets.length, attribues, ajoutes: prets.length, retires: retraits.length, valeursCoupees: coupes, zonesAJour, avertissement, etat: await etat(env) },
+        evenement: {
+          action: 'appliquer', titre: `Intégration au shapefile${zonesAJour ? '' : ' (zones non mises à jour)'}`,
+          lignes: [...prets.map((x) => `Zone intégrée : ${avecNom(x.id, x.z.nom)}`), ...retraits.map((id) => `Objet retiré, revenu dans les zones : ${nomRetire(id)}`)],
+        },
+        comptes: { objetsAjoutes: prets.length, objetsRetires: retraits.length },
+      };
+    });
+    return { status: 200, body: corps };
   }
 
   return async function routeGeometries(request, env, url) {
@@ -752,14 +900,54 @@ export function creerRoutesGeometries(ctx) {
       const entete = { date: new Date().toISOString(), modifiePar: u.matricule };
       if (nom === REPERES) {
         if (!Array.isArray(d.features) || !d.features.length || d.features.length > MAX_ETIQUETTES) throw new HttpError(400, 'Repères attendus sous la forme { features: [...] }.');
-        const etag = await ecrireEtiquettes(env, nom, { type: 'FeatureCollection', features: d.features, ...entete }, null);
+        const { etag } = await ecrireEtiquettes(env, nom, { type: 'FeatureCollection', features: d.features, ...entete }, null);
+        await retours.noter(env, u.matricule, { action: 'etiquettes', titre: `Chargement initial des ${LIBELLE_ETIQUETTES[nom]} (${d.features.length})` }, {});
         return { status: 200, body: { etag, entrees: d.features.length } };
       }
       let labels;
       try { labels = controlerEtiquettes(nom, d.labels); } catch (err) { throw new HttpError(400, err.message); }
       if (d.etagBase !== null && typeof d.etagBase !== 'string') throw new HttpError(400, 'Version de départ des étiquettes manquante.');
-      const etag = await ecrireEtiquettes(env, nom, { version: 1, crs: 'EPSG:31370', labels, ...entete }, d.etagBase);
+      const { etag, avant } = await ecrireEtiquettes(env, nom, { version: 1, crs: 'EPSG:31370', labels, ...entete }, d.etagBase);
+      const e = differences(avant && avant.labels, labels);
+      const total = e.ajoutes.length + e.modifies.length + e.retires.length;
+      if (total) {
+        await retours.noter(env, u.matricule, {
+          action: 'etiquettes', titre: `Étiquettes (${LIBELLE_ETIQUETTES[nom]}) : ${pluriel(total, 'touchée', 'touchées')}`,
+          lignes: [...e.ajoutes.map((k) => `Ajoutée : ${k}`), ...e.modifies.map((k) => `Déplacée ou modifiée : ${k}`), ...e.retires.map((k) => `Retirée : ${k}`)],
+        }, { etiquettes: total });
+      }
       return { status: 200, body: { etag, entrees: Object.keys(labels).length } };
+    }
+
+    // ---- points de retour et historique (droit « plans »)
+    if (p === '/geometries/retours' || p.startsWith('/geometries/retours/')) {
+      if (request.method === 'GET') {
+        await exigerDroit(request, env, 'plans');
+        if (p === '/geometries/retours') return { status: 200, body: await retours.liste(env) };
+        if (p === '/geometries/retours/historique') return { status: 200, body: await retours.historiqueComplet(env) };
+        let m = /^\/geometries\/retours\/historique\/([a-z0-9_]+)$/.exec(p);
+        if (m && (m[1] === 'depart' || MOTIF_ID.test(m[1]))) return { status: 200, body: await retours.lireSegment(env, m[1]) };
+        m = /^\/geometries\/retours\/([a-z0-9_]+)\/photo$/.exec(p);
+        if (m && MOTIF_ID.test(m[1])) return servir(request, env, clePhoto(m[1]), 'application/octet-stream');
+        return null;
+      }
+      if (request.method !== 'POST') return null;
+      const u = await exigerDroit(request, env, 'plans');
+      if (p === '/geometries/retours') {
+        if (!(await lirePointeur(env, 'polygones'))) throw new HttpError(409, 'Le vrai shapefile n\'est pas encore dans R2 : il n\'y a rien à garder.');
+        const point = await retours.photographier(env, u.matricule, 'manuel', 'Point créé à la demande');
+        await retours.purgerPhotos(env);
+        return { status: 200, body: { id: point.id, date: point.date } };
+      }
+      const d = await lireJson(request);
+      if (p === '/geometries/retours/telechargement') {
+        if (!MOTIF_ID.test(String(d.id || ''))) throw new HttpError(400, 'Point invalide.');
+        await retours.noterTelechargement(env, u.matricule, d.id);
+        return { status: 200, body: { ok: true } };
+      }
+      const m = /^\/geometries\/retours\/([a-z0-9_]+)\/revenir$/.exec(p);
+      if (m && MOTIF_ID.test(m[1])) return revenir(env, u, m[1], d);
+      return null;
     }
 
     // ---- lecture : tout compte connecté
@@ -814,10 +1002,13 @@ export function creerRoutesGeometries(ctx) {
         if (await env.DEPOTS.head(CLE_LIEUX)) throw new HttpError(409, 'Les zones sont déjà dans R2 : le chargement initial n\'écrase rien.');
         const ok = await env.DEPOTS.put(CLE_LIEUX, JSON.stringify({ version: 1, crs: 'EPSG:31370', lieux: d.lieux, date: new Date().toISOString(), modifiePar: u.matricule }), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagDoesNotMatch: '*' } });
         if (!ok) throw new HttpError(409, 'Un autre chargement a eu lieu en même temps. Rien n\'a été écrasé.');
+        await retours.noter(env, u.matricule, { action: 'zones', titre: `Chargement initial des zones (${Object.keys(d.lieux).length})` }, {});
         return { status: 200, body: await etat(env) };
       }
       if (typeof d.etagBase !== 'string' || !d.etagBase) throw new HttpError(400, 'Version de départ des zones manquante.');
-      await modifierLieux(env, u.matricule, (data) => ({ ...data, version: 1, crs: 'EPSG:31370', lieux: d.lieux }), { etagBase: d.etagBase });
+      let anciennes = {};
+      await modifierLieux(env, u.matricule, (data) => { anciennes = data.lieux || {}; return { ...data, version: 1, crs: 'EPSG:31370', lieux: d.lieux }; }, { etagBase: d.etagBase });
+      await noterZones(env, u.matricule, anciennes, d.lieux);
       return { status: 200, body: await etat(env) };
     }
 
@@ -850,27 +1041,42 @@ export function creerRoutesGeometries(ctx) {
       const presents = new Set(lireIdsDbf(new Uint8Array(await dbf.arrayBuffer())));
       const encore = voulus.filter((x) => presents.has(x));
       if (encore.length) return { status: 409, body: { erreur: 'Refusé : ces objets ont encore un contour dans le shapefile. Rien n\'a été supprimé.', conflits: encore.map((id) => ({ id, motif: 'a un contour dans le shapefile' })) } };
-      for (let tentative = 0; tentative < 4; tentative++) {
+      const absentsDe = (data) => voulus.filter((x) => !(data.entites || {})[x]);
+      const dejaParties = (absents) => ({ status: 409, body: { erreur: 'Ces entrées n\'existent plus (déjà supprimées ?). Rien n\'a été supprimé.', conflits: absents.map((id) => ({ id, motif: 'n\'existe plus' })) } });
+      const lire = async () => {
         const o = await env.DEPOTS.get(cleAttributs(nom));
         if (!o) throw new HttpError(404, 'Ces attributs ne sont pas encore dans R2.');
         const brut = await o.text();
-        let data;
-        try { data = JSON.parse(brut); } catch (err) { throw new HttpError(500, 'Attributs illisibles dans R2.'); }
-        const absents = voulus.filter((x) => !(data.entites || {})[x]);
-        if (absents.length) return { status: 409, body: { erreur: 'Ces entrées n\'existent plus (déjà supprimées ?). Rien n\'a été supprimé.', conflits: absents.map((id) => ({ id, motif: 'n\'existe plus' })) } };
-        for (const x of voulus) delete data.entites[x];
-        data.date = new Date().toISOString();
-        data.modifiePar = u.matricule;
-        let version = nomVersion();
-        for (let n = 2; await env.DEPOTS.head(`${prefixeArchives(nom)}${version}.json`); n++) version = `${nomVersion()}_${n}`;
-        const cleArchive = `${prefixeArchives(nom)}${version}.json`;
-        await env.DEPOTS.put(cleArchive, brut, { httpMetadata: { contentType: 'application/json' } });
-        const ecrit = await env.DEPOTS.put(cleAttributs(nom), JSON.stringify(data), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } });
-        if (!ecrit) { await env.DEPOTS.delete(cleArchive); continue; }
-        await purgerArchives(env, nom);
-        return { status: 200, body: { supprimees: voulus.length, archive: version } };
-      }
-      throw new HttpError(409, 'Le fichier est modifié en continu par d\'autres écritures ; réessayez dans un instant.');
+        try { return { o, brut, data: JSON.parse(brut) }; } catch (err) { throw new HttpError(500, 'Attributs illisibles dans R2.'); }
+      };
+      const premiere = await lire();
+      if (absentsDe(premiere.data).length) return dejaParties(absentsDe(premiere.data));
+      const libelle = `Avant suppression de ${pluriel(voulus.length, 'attribut', 'attributs')}`;
+      const corps = await retours.avecPoint(env, u.matricule, 'suppression', libelle, async (point) => {
+        for (let tentative = 0; tentative < 4; tentative++) {
+          const { o, brut, data } = await lire();
+          if (absentsDe(data).length) throw new HttpError(409, 'Ces entrées n\'existent plus (déjà supprimées ?). Rien n\'a été supprimé.');
+          const lignes = voulus.map((x) => `Attributs supprimés : ${avecNom(x, data.entites[x].name_fr || data.entites[x].name_nl)}`);
+          for (const x of voulus) delete data.entites[x];
+          data.date = new Date().toISOString();
+          data.modifiePar = u.matricule;
+          let version = nomVersion();
+          for (let n = 2; await env.DEPOTS.head(`${prefixeArchives(nom)}${version}.json`); n++) version = `${nomVersion()}_${n}`;
+          const cleArchive = `${prefixeArchives(nom)}${version}.json`;
+          await env.DEPOTS.put(cleArchive, brut, { httpMetadata: { contentType: 'application/json' } });
+          const ecrit = await env.DEPOTS.put(cleAttributs(nom), JSON.stringify(data), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } });
+          if (!ecrit) { await env.DEPOTS.delete(cleArchive); continue; }
+          point.aEcrit = true;
+          await purgerArchives(env, nom);
+          return {
+            reponse: { supprimees: voulus.length, archive: version },
+            evenement: { action: 'suppression', titre: `Attributs supprimés (${LIBELLE_ATTRIBUTS[nom]})`, lignes },
+            comptes: { attributsSupprimes: voulus.length },
+          };
+        }
+        throw new HttpError(409, 'Le fichier est modifié en continu par d\'autres écritures ; réessayez dans un instant.');
+      });
+      return { status: 200, body: corps };
     }
 
     // ---- lot B : modification de lignes d'attributs (droit « attributs »)
@@ -924,6 +1130,14 @@ export function creerRoutesGeometries(ctx) {
         const ecrit = await env.DEPOTS.put(cleAttributs(nom), JSON.stringify(data), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } });
         if (!ecrit) { await env.DEPOTS.delete(cleArchive); continue; } // quelqu'un a écrit entre-temps : on relit et on recommence
         await purgerArchives(env, nom);
+        const lignes = []; let nomsCorriges = 0; let attributsModifies = 0;
+        for (const d of demandes) {
+          const champs = Object.keys(d.apres).filter((k) => stable(d.avant[k]) !== stable(d.apres[k]));
+          if (!champs.length) continue;
+          if (champs.some((k) => k === 'name_fr' || k === 'name_nl')) nomsCorriges++; else attributsModifies++;
+          lignes.push(`${avecNom(d.id, data.entites[d.id].name_fr)} : ${champs.map((k) => `${LIBELLE_CHAMP[k]} ${valeurLisible(d.avant[k])} → ${valeurLisible(d.apres[k])}`).join(' ; ')}`);
+        }
+        if (lignes.length) await retours.noter(env, u.matricule, { action: 'attributs', titre: `Attributs modifiés (${LIBELLE_ATTRIBUTS[nom]}) : ${pluriel(lignes.length, 'ligne', 'lignes')}`, lignes }, { nomsCorriges, attributsModifies });
         return { status: 200, body: { modifiees: demandes.length, archive: version, etag: ecrit.httpEtag } };
       }
       throw new HttpError(409, 'Le fichier est modifié en continu par d\'autres écritures ; réessayez dans un instant.');
@@ -940,7 +1154,9 @@ export function creerRoutesGeometries(ctx) {
         for (const n of ATTRIBUTS) if (!(await nombreAttributs(env, n))) manque.push(`les attributs ${n}`);
         if (manque.length) throw new HttpError(409, `R2 ne peut pas être la source : il manque ${manque.join(', ')}. Chargez d'abord les données initiales.`);
       }
+      const ancienneSource = (await lireSource(env)).source;
       await env.DEPOTS.put(SOURCE_KEY, JSON.stringify({ source, date: new Date().toISOString(), par: u.matricule }), { httpMetadata: { contentType: 'application/json' } });
+      if (ancienneSource !== source) await retours.noter(env, u.matricule, { action: 'source', titre: `Source des données : ${source === 'r2' ? 'R2' : 'dépôt'}` }, {});
       return { status: 200, body: await etat(env) };
     }
 
@@ -981,6 +1197,7 @@ export function creerRoutesGeometries(ctx) {
       const pointeur = { version, origine: version, fichiers: Object.keys(f), objets: verif.objets, date: new Date().toISOString(), par: u.matricule };
       const ok = await env.DEPOTS.put(cleCourant(couche), JSON.stringify(pointeur), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagDoesNotMatch: '*' } });
       if (!ok) throw new HttpError(409, 'Un autre chargement a eu lieu en même temps. Rien n\'a été écrasé ; rouvrez l\'écran.');
+      await retours.noter(env, u.matricule, { action: 'chargement', titre: `Chargement initial du shapefile (${pluriel(verif.objets, 'objet', 'objets')})` }, {});
       return { status: 200, body: await etat(env) };
     }
     return null;

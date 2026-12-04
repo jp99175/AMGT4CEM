@@ -69,3 +69,26 @@ svg.amgt-bandeau__ic { fill: none; stroke: #fff; stroke-linecap: round; stroke-l
 .amgt-cadre__titre--bouton:focus-visible { outline: 2px solid var(--amgt-petrole); outline-offset: -2px; }
 .amgt-cadre__deploye[hidden] { display: none; }
 .amgt-cadre__deploye .amgt-ligne { border-top: 1px solid var(--amgt-trait); padding-left: 44px; }
+
+/* Bandeau « le serveur ne répond pas » (src/stockage.js) : dit quelle copie du réseau est affichée. */
+.amgt-lecture {
+  position: fixed;
+  top: 96px;
+  left: 12px;
+  right: 72px; /* laisse la colonne de boutons de la carte libre */
+  max-width: 520px;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 8px 10px 8px 12px;
+  background: #fff8e1;
+  border: 1px solid #e0b400;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .15);
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #2b3238;
+}
+.amgt-lecture button { flex: none; min-height: 36px; padding: 6px 12px; font: inherit; border: 1px solid #b8950a; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
