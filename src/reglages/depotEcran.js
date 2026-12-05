@@ -177,7 +177,8 @@ function cadre() {
     try {
       const { versions } = await Auth.call(`/geometries/depots/${COUCHE}`);
       if (!versions.length) return;
-      histo.append(h('h3', { class: 'rgl-bloc__titre', text: 'Historique des versions' }));
+      histo.append(h('h3', { class: 'rgl-bloc__titre', text: 'Historique des versions' }),
+        h('p', { class: 'rgl-aide', text: 'Pour revenir en arrière : Réglages > Avancé > Sauvegardes du réseau.' }));
       for (const v of versions.slice(0, 15)) {
         const qui = v.source === 'restauration' ? `Restauration de la version du ${dateVersion(v.restaureDepuis)}` : `Déposé par ${v.deposePar || '—'}`;
         const boutons = h('span', { class: 'rgl-actions' });
@@ -192,20 +193,6 @@ function cadre() {
             } catch (err) { dire(err.message, 'erreur'); }
           });
           boutons.append(z);
-        }
-        if (v.disponible) {
-          const r = h('button', { type: 'button', class: 'rgl-btn', text: 'Restaurer' });
-          r.addEventListener('click', async () => {
-            if (r.disabled) return;
-            if (!confirm(`Remettre la version du ${dateVersion(v.version)} comme version courante ?\n\nC'est une nouvelle version : l'historique reste intact.`)) return;
-            const liberer = occuper(r, 'Restauration…');
-            try {
-              const out = await Auth.call(`/geometries/shapefile/${COUCHE}/restaurer`, { method: 'POST', body: { version: v.version } });
-              dire(`Version du ${dateVersion(v.version)} restaurée (nouvelle version du ${dateVersion(out.version)}).`, 'ok');
-              await montrerHistorique();
-            } catch (err) { liberer(); dire(err.message, 'erreur'); }
-          });
-          boutons.append(r);
         }
         histo.append(h('div', { class: 'rgl-row' }, h('span', { class: 'rgl-row__body' },
           h('span', { class: 'rgl-row__text', text: `${dateVersion(v.version)} · ${v.objets} objets` }),

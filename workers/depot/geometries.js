@@ -28,8 +28,9 @@
  *   POST /geometries/shapefile/<couche>/controler (plans)  contrôle zone par zone (contour, recoupement, genre, nom, doublon), sans écriture
  *   POST /geometries/shapefile/<couche>/appliquer (plans)  lot C partie 2 : zones vers le shapefile (↓) et objets retirés vers les zones (↑)
  *
- * Points de retour et historique (04/12/2026, voir retours.js), droit « plans » :
- *   GET  /geometries/retours                           liste des points (le plus récent d'abord) et dernier téléchargement
+ * Sauvegardes du réseau et historique (04/12/2026, droits revus le 05/12, voir retours.js).
+ * Voir, créer, télécharger : droit « attributs » ou « plans ». Revenir à un état : les deux droits.
+ *   GET  /geometries/retours                           liste des points (le plus récent d'abord), dernier téléchargement, entités actuelles
  *   GET  /geometries/retours/historique[/<id|depart>]  modifications notées (toutes, ou celles qui suivent un point)
  *   GET  /geometries/retours/<id>/photo                photo du réseau (un seul fichier)
  *   POST /geometries/retours                           nouveau point à la demande
@@ -51,7 +52,7 @@
  *
  * Lot C (écriture du shapefile, 18/11/2026) :
  *   POST /geometries/shapefile/<couche>/deposer   (plans)  dépôt d'un jeu de fichiers modifié : contrôles, P… attribués, nouvelle version
- *   POST /geometries/shapefile/<couche>/restaurer (plans)  recopie une ancienne version comme nouvelle version courante
+ *   POST /geometries/shapefile/<couche>/restaurer (plans et attributs)  recopie une ancienne version comme nouvelle version courante
  *   GET  /geometries/depots/<couche>                       historique des versions écrites (journal de chaque écriture)
  *   GET  /geometries/depots/<couche>/<version>/zip         ZIP tel que déposé
  * Les contours ne sont jamais ré-encodés (octets copiés). Le .dbf est reconstruit : id + GENRE, NOM_FR, NOM_NL en majuscules sans accents.
@@ -279,7 +280,12 @@ export async function planSauvegardes(env) {
  * @returns {(request, env, url) => Promise<null | {status, body} | {status, raw, type, headers}>}
  */
 export function creerRoutesGeometries(ctx) {
-  const { HttpError, intervenantCourant, exigerDroit, compteur, lireJson } = ctx;
+  const { HttpError, intervenantCourant, exigerDroit, aDroit, compteur, lireJson } = ctx;
+
+  /** Remettre le réseau dans un état antérieur touche aux contours et aux attributs : les deux droits sont exigés. */
+  function exigerRetour(u) {
+    if (!aDroit(u, 'plans') || !aDroit(u, 'attributs')) throw new HttpError(403, 'Restaurer exige les deux droits : « plans » et « attributs ».');
+  }
 
   /** Les fichiers qui forment « tout le réseau » : ceux que la photo d'un point de retour contient. */
   async function listerFichiersReseau(env) {
@@ -292,7 +298,7 @@ export function creerRoutesGeometries(ctx) {
   }
 
   const retours = creerRetours({
-    HttpError, nomVersion, archivesAGarder, listerFichiers: listerFichiersReseau,
+    HttpError, nomVersion, listerFichiers: listerFichiersReseau,
     prochainP: async (env) => (await compteur(env, { action: 'etat' })).etat.identifiants.P,
   });
 
@@ -313,9 +319,11 @@ export function creerRoutesGeometries(ctx) {
     const total = e.ajoutes.length + e.modifies.length + e.retires.length;
     if (!total) return;
     const nom = (lieux, c) => (lieux[c] && lieux[c].nom) || c;
+    const objet = (lieux, c, quoi) => { const z = lieux[c] || {}; const id = z.id_shapefile || null; return { cle: id || `zone:${c}`, id, genre: z.genre || '', nom: nom(lieux, c), nature: 'zone', quoi }; };
     await retours.noter(env, matricule, {
       action: 'zones', titre: `Zones dessinées : ${pluriel(total, 'zone touchée', 'zones touchées')}`,
       lignes: [...e.ajoutes.map((c) => `Zone dessinée : ${nom(apres, c)}`), ...e.modifies.map((c) => `Zone modifiée : ${nom(apres, c)}`), ...e.retires.map((c) => `Zone supprimée : ${nom(avant, c)}`)],
+      objets: [...e.ajoutes.map((c) => objet(apres, c, 'zone dessinée')), ...e.modifies.map((c) => objet(apres, c, 'zone modifiée')), ...e.retires.map((c) => objet(avant, c, 'zone supprimée'))],
     }, { zonesDessinees: e.ajoutes.length, zonesModifiees: e.modifies.length, zonesSupprimees: e.retires.length });
   }
 
@@ -441,6 +449,68 @@ export function creerRoutesGeometries(ctx) {
     return { genre: e.genre || '', nom: e.name_fr || '' };
   }
 
+  const jeuxDe = (att) => ATTRIBUTS.map((n) => (att && att[n]) || { entites: {} });
+
+  /** Une entité touchée, avec son genre et son nom au moment de l'écriture. `jeux` : fichiers d'attributs { entites }. */
+  function entite(id, jeux, nature, quoi) {
+    let e = {};
+    for (const j of jeux) if (j.entites && j.entites[id]) { e = j.entites[id]; break; }
+    return { cle: id, id, genre: e.genre || '', nom: e.name_fr || e.name_nl || e.sheet_ref || '', nature, quoi };
+  }
+
+  /** Attributs pour nommer les entités d'un journal : leur absence ne doit jamais bloquer une écriture. */
+  async function attributsSiPossible(env) {
+    try { return await lireAttributsR2(env); } catch (err) { console.error('attributs pour le journal', err); return {}; }
+  }
+
+  function objetsEcarts(ecarts, attAvant, attApres) {
+    return [
+      ...ecarts.ajoutes.map((id) => entite(id, jeuxDe(attApres), 'ajout', 'revenu')),
+      ...ecarts.modifies.map((id) => entite(id, jeuxDe(attApres), 'contour', 'contour repris')),
+      ...ecarts.retires.map((id) => entite(id, jeuxDe(attAvant), 'retrait', 'retiré')),
+    ];
+  }
+
+  /** Nombre d'entités du shapefile en cours, au total et par genre. null si R2 n'a pas encore le shapefile. */
+  async function entitesActuelles(env) {
+    try {
+      const cur = await lirePointeur(env, 'polygones');
+      if (!cur) return null;
+      const o = await env.DEPOTS.get(cleFichier('polygones', cur.pointeur.version, 'dbf'));
+      if (!o) return null;
+      const ids = lireIdsDbf(new Uint8Array(await o.arrayBuffer()));
+      const jeux = jeuxDe(await attributsSiPossible(env));
+      const genres = {};
+      for (const id of ids) { const g = entite(id, jeux).genre || 'autre'; genres[g] = (genres[g] || 0) + 1; }
+      return { total: ids.length, genres };
+    } catch (err) { console.error('comptage des entités', err); return null; }
+  }
+
+  /** Entités touchées par une écriture d'étiquettes : le tronçon portant le numéro, ou la planche du repère. */
+  async function objetsEtiquettes(env, nom, e, avant, apres) {
+    const att = await attributsSiPossible(env);
+    const jeux = jeuxDe(att);
+    const planches = (att['plans-patrimoine'] && att['plans-patrimoine'].entites) || {};
+    const out = [];
+    const un = (k, def, verbe) => {
+      const numero = k.split('#')[0];
+      if (nom === 'numeros-interstation') {
+        const id = def && def.tunnel;
+        if (id) out.push({ ...entite(id, jeux, 'etiquette', `étiquette N° ${numero} ${verbe}`) });
+      } else {
+        const ref = (def && def.ref) || numero;
+        const id = Object.keys(planches).find((x) => planches[x].sheet_ref === ref) || null;
+        out.push({ cle: id || `planche:${ref}`, id, genre: 'planche', nom: ref, nature: 'etiquette', quoi: `repère de planche ${verbe.replace(/ée$/, 'é')}` });
+      }
+    };
+    for (const k of e.ajoutes) un(k, apres[k], 'ajoutée');
+    for (const k of e.modifies) {
+      if (nom === 'numeros-interstation' && avant[k].tunnel !== apres[k].tunnel) { un(k, avant[k], 'retirée'); un(k, apres[k], 'ajoutée'); } else un(k, apres[k], 'déplacée');
+    }
+    for (const k of e.retires) un(k, avant[k], 'retirée');
+    return out;
+  }
+
   async function deposer(env, u, couche, d) {
     const f = {};
     for (const ext of EXTENSIONS) {
@@ -532,6 +602,11 @@ export function creerRoutesGeometries(ctx) {
         evenement: {
           action: 'depot', titre: `Shapefile déposé (déposé par ${deposePar})`,
           lignes: [...nouveaux.map((id) => `Ajouté : ${avecNom(id, valeursNouveaux[id] && valeursNouveaux[id].name_fr)}`), ...resume.listeModifies.map((x) => `Contour modifié : ${avecNom(x.id, x.nom)}`), ...resume.listeDisparus.map((x) => `Retiré : ${avecNom(x.id, x.nom)}`)],
+          objets: [
+            ...nouveaux.map((id) => entite(id, [{ entites: valeursNouveaux }], 'ajout', 'ajouté')),
+            ...analyse.modifies.map((id) => entite(id, jeuxDe(att), 'contour', 'contour modifié')),
+            ...analyse.disparus.map((id) => entite(id, jeuxDe(att), 'retrait', 'retiré')),
+          ],
         },
         comptes: { contoursModifies: analyse.modifies.length, objetsAjoutes: nouveaux.length, objetsRetires: analyse.disparus.length },
       };
@@ -550,6 +625,7 @@ export function creerRoutesGeometries(ctx) {
     if (!OBLIGATOIRES.every((e) => exts.includes(e))) throw new HttpError(404, 'Cette version n\'existe plus (supprimée par la règle de conservation).');
     const jeu = await lireJeuR2(env, couche, version);
     const ecarts = ecartsContours(await lireJeuR2(env, couche, cur.pointeur.version), jeu);
+    const att = await attributsSiPossible(env);
     const corps = await retours.avecPoint(env, u.matricule, 'restauration', 'Avant restauration d\'anciens contours', async (point) => {
       const neuve = await nomVersionLibre(env, couche);
       for (const ext of exts) {
@@ -565,6 +641,7 @@ export function creerRoutesGeometries(ctx) {
         evenement: {
           action: 'restauration', titre: `Contours repris de la version ${version}`,
           lignes: [...ecarts.ajoutes.map((id) => `Revenu : ${id}`), ...ecarts.modifies.map((id) => `Contour repris : ${id}`), ...ecarts.retires.map((id) => `Retiré : ${id}`)],
+          objets: objetsEcarts(ecarts, att, att),
         },
         comptes: { contoursModifies: ecarts.modifies.length, objetsAjoutes: ecarts.ajoutes.length, objetsRetires: ecarts.retires.length },
       };
@@ -590,6 +667,9 @@ export function creerRoutesGeometries(ctx) {
     if (!cur) throw new HttpError(409, 'Le vrai shapefile n\'est pas dans R2.');
     const ecarts = ecartsContours(await lireJeuR2(env, 'polygones', cur.pointeur.version), lireJeu(f));
     const quand = dateCourte(photo.entete.date);
+    const attAvant = await attributsSiPossible(env);
+    const attPhoto = {};
+    for (const n of ATTRIBUTS) { try { attPhoto[n] = JSON.parse(new TextDecoder().decode(photo.fichiers.get(`attributs/${n}.json`))); } catch (err) { attPhoto[n] = { entites: {} }; } }
     const corps = await retours.avecPoint(env, u.matricule, 'retour', `Avant retour au ${quand}`, async (point) => {
       const version = await nomVersionLibre(env, 'polygones');
       const exts = Object.keys(f);
@@ -615,6 +695,7 @@ export function creerRoutesGeometries(ctx) {
         evenement: {
           action: 'retour', titre: `Retour au point du ${quand}${manques.length ? ' (incomplet)' : ''}`,
           lignes: [...ecarts.ajoutes.map((x) => `Objet revenu : ${x}`), ...ecarts.modifies.map((x) => `Contour repris : ${x}`), ...ecarts.retires.map((x) => `Objet retiré : ${x}`), ...remis.map((n) => `Fichier remis : ${n}`), ...manques.map((n) => `Non remis : ${n}`)],
+          objets: objetsEcarts(ecarts, attAvant, attPhoto),
         },
         comptes: { retours: 1 },
         cible: id,
@@ -874,6 +955,10 @@ export function creerRoutesGeometries(ctx) {
         evenement: {
           action: 'appliquer', titre: `Intégration au shapefile${zonesAJour ? '' : ' (zones non mises à jour)'}`,
           lignes: [...prets.map((x) => `Zone intégrée : ${avecNom(x.id, x.z.nom)}`), ...retraits.map((id) => `Objet retiré, revenu dans les zones : ${nomRetire(id)}`)],
+          objets: [
+            ...prets.map((x) => ({ cle: x.id, id: x.id, genre: x.z.genre || '', nom: x.z.nom || '', deZone: x.cle, ...(retraits.includes(x.id) ? { nature: 'contour', quoi: 'contour remplacé' } : { nature: 'ajout', quoi: 'ajouté (zone intégrée)' }) })),
+            ...retraits.filter((id) => !prets.some((x) => x.id === id)).map((id) => entite(id, jeuxDe(att), 'retrait', 'retiré, revenu dans les zones')),
+          ],
         },
         comptes: { objetsAjoutes: prets.length, objetsRetires: retraits.length },
       };
@@ -911,19 +996,24 @@ export function creerRoutesGeometries(ctx) {
       const e = differences(avant && avant.labels, labels);
       const total = e.ajoutes.length + e.modifies.length + e.retires.length;
       if (total) {
+        // Premier enregistrement dans R2 : rien à comparer, aucune entité n'est désignée comme touchée.
+        const premier = d.etagBase === null;
+        let objets;
+        try { objets = premier ? [] : await objetsEtiquettes(env, nom, e, (avant && avant.labels) || {}, labels); } catch (err) { console.error('entités des étiquettes', err); }
         await retours.noter(env, u.matricule, {
-          action: 'etiquettes', titre: `Étiquettes (${LIBELLE_ETIQUETTES[nom]}) : ${pluriel(total, 'touchée', 'touchées')}`,
-          lignes: [...e.ajoutes.map((k) => `Ajoutée : ${k}`), ...e.modifies.map((k) => `Déplacée ou modifiée : ${k}`), ...e.retires.map((k) => `Retirée : ${k}`)],
-        }, { etiquettes: total });
+          action: 'etiquettes', titre: premier ? `Premier enregistrement des ${LIBELLE_ETIQUETTES[nom]} (${total})` : `Étiquettes (${LIBELLE_ETIQUETTES[nom]}) : ${pluriel(total, 'touchée', 'touchées')}`,
+          lignes: premier ? [] : [...e.ajoutes.map((k) => `Ajoutée : ${k}`), ...e.modifies.map((k) => `Déplacée ou modifiée : ${k}`), ...e.retires.map((k) => `Retirée : ${k}`)],
+          objets,
+        }, premier ? {} : { etiquettes: total });
       }
       return { status: 200, body: { etag, entrees: Object.keys(labels).length } };
     }
 
-    // ---- points de retour et historique (droit « plans »)
+    // ---- sauvegardes du réseau et historique (droit « attributs » ou « plans » ; revenir : les deux)
     if (p === '/geometries/retours' || p.startsWith('/geometries/retours/')) {
       if (request.method === 'GET') {
-        await exigerDroit(request, env, 'plans');
-        if (p === '/geometries/retours') return { status: 200, body: await retours.liste(env) };
+        await exigerDroit(request, env, 'attributs', 'plans');
+        if (p === '/geometries/retours') return { status: 200, body: { ...(await retours.liste(env)), actuel: await entitesActuelles(env) } };
         if (p === '/geometries/retours/historique') return { status: 200, body: await retours.historiqueComplet(env) };
         let m = /^\/geometries\/retours\/historique\/([a-z0-9_]+)$/.exec(p);
         if (m && (m[1] === 'depart' || MOTIF_ID.test(m[1]))) return { status: 200, body: await retours.lireSegment(env, m[1]) };
@@ -932,7 +1022,7 @@ export function creerRoutesGeometries(ctx) {
         return null;
       }
       if (request.method !== 'POST') return null;
-      const u = await exigerDroit(request, env, 'plans');
+      const u = await exigerDroit(request, env, 'attributs', 'plans');
       if (p === '/geometries/retours') {
         if (!(await lirePointeur(env, 'polygones'))) throw new HttpError(409, 'Le vrai shapefile n\'est pas encore dans R2 : il n\'y a rien à garder.');
         const point = await retours.photographier(env, u.matricule, 'manuel', 'Point créé à la demande');
@@ -946,7 +1036,7 @@ export function creerRoutesGeometries(ctx) {
         return { status: 200, body: { ok: true } };
       }
       const m = /^\/geometries\/retours\/([a-z0-9_]+)\/revenir$/.exec(p);
-      if (m && MOTIF_ID.test(m[1])) return revenir(env, u, m[1], d);
+      if (m && MOTIF_ID.test(m[1])) { exigerRetour(u); return revenir(env, u, m[1], d); }
       return null;
     }
 
@@ -1021,7 +1111,9 @@ export function creerRoutesGeometries(ctx) {
       const d = await lireJson(request);
       if (action === 'appliquer') return appliquer(env, u, couche, d);
       if (action === 'controler') return controlerZones(env, couche, d);
-      return action === 'deposer' ? deposer(env, u, couche, d) : restaurer(env, u, couche, d);
+      if (action === 'deposer') return deposer(env, u, couche, d);
+      exigerRetour(u);
+      return restaurer(env, u, couche, d);
     }
 
 
@@ -1057,6 +1149,7 @@ export function creerRoutesGeometries(ctx) {
           const { o, brut, data } = await lire();
           if (absentsDe(data).length) throw new HttpError(409, 'Ces entrées n\'existent plus (déjà supprimées ?). Rien n\'a été supprimé.');
           const lignes = voulus.map((x) => `Attributs supprimés : ${avecNom(x, data.entites[x].name_fr || data.entites[x].name_nl)}`);
+          const objets = voulus.map((x) => entite(x, [data], 'suppression', 'attributs supprimés'));
           for (const x of voulus) delete data.entites[x];
           data.date = new Date().toISOString();
           data.modifiePar = u.matricule;
@@ -1070,7 +1163,7 @@ export function creerRoutesGeometries(ctx) {
           await purgerArchives(env, nom);
           return {
             reponse: { supprimees: voulus.length, archive: version },
-            evenement: { action: 'suppression', titre: `Attributs supprimés (${LIBELLE_ATTRIBUTS[nom]})`, lignes },
+            evenement: { action: 'suppression', titre: `Attributs supprimés (${LIBELLE_ATTRIBUTS[nom]})`, lignes, objets },
             comptes: { attributsSupprimes: voulus.length },
           };
         }
@@ -1130,14 +1223,16 @@ export function creerRoutesGeometries(ctx) {
         const ecrit = await env.DEPOTS.put(cleAttributs(nom), JSON.stringify(data), { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } });
         if (!ecrit) { await env.DEPOTS.delete(cleArchive); continue; } // quelqu'un a écrit entre-temps : on relit et on recommence
         await purgerArchives(env, nom);
-        const lignes = []; let nomsCorriges = 0; let attributsModifies = 0;
+        const lignes = []; const objets = []; let nomsCorriges = 0; let attributsModifies = 0;
         for (const d of demandes) {
           const champs = Object.keys(d.apres).filter((k) => stable(d.avant[k]) !== stable(d.apres[k]));
           if (!champs.length) continue;
-          if (champs.some((k) => k === 'name_fr' || k === 'name_nl')) nomsCorriges++; else attributsModifies++;
+          const nomTouche = champs.some((k) => k === 'name_fr' || k === 'name_nl');
+          if (nomTouche) nomsCorriges++; else attributsModifies++;
+          objets.push(entite(d.id, [data], nomTouche ? 'nom' : 'attribut', champs.map((k) => `${LIBELLE_CHAMP[k]} : ${valeurLisible(d.avant[k])} → ${valeurLisible(d.apres[k])}`).join(' ; ')));
           lignes.push(`${avecNom(d.id, data.entites[d.id].name_fr)} : ${champs.map((k) => `${LIBELLE_CHAMP[k]} ${valeurLisible(d.avant[k])} → ${valeurLisible(d.apres[k])}`).join(' ; ')}`);
         }
-        if (lignes.length) await retours.noter(env, u.matricule, { action: 'attributs', titre: `Attributs modifiés (${LIBELLE_ATTRIBUTS[nom]}) : ${pluriel(lignes.length, 'ligne', 'lignes')}`, lignes }, { nomsCorriges, attributsModifies });
+        if (lignes.length) await retours.noter(env, u.matricule, { action: 'attributs', titre: `Attributs modifiés (${LIBELLE_ATTRIBUTS[nom]}) : ${pluriel(lignes.length, 'ligne', 'lignes')}`, lignes, objets }, { nomsCorriges, attributsModifies });
         return { status: 200, body: { modifiees: demandes.length, archive: version, etag: ecrit.httpEtag } };
       }
       throw new HttpError(409, 'Le fichier est modifié en continu par d\'autres écritures ; réessayez dans un instant.');

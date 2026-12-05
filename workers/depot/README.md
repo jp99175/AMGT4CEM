@@ -79,12 +79,13 @@ Tant que `serverUrl` est vide, le plugin fonctionne comme avant : signalements s
 `npx wrangler dev --local` (avec un fichier `.dev.vars` contenant `SESSION_SECRET`, `ADMIN_BOOTSTRAP_CODE`, `DEPOT_CODE` éventuel, et `--var ALLOWED_ORIGINS:…` du site de test)
 simule R2 et le compteur. Vérifié ainsi : amorçage par première connexion, activation, connexion, blocage après échecs, dépôt authentifié (matricule noté), repli sur l'ancien code puis refus après activation, référence attribuée, renvoi idempotent, archive invalide.
 
-## Points de retour et historique (retours.js)
+## Sauvegardes du réseau et historique (retours.js)
 
 Avant chaque grosse écriture du réseau (intégration au shapefile, dépôt, restauration, suppression d'attributs, retour) et à la
-demande, le serveur garde une photo de tout le réseau dans `prive/retours/` ; les 20 plus récentes et la dernière de chaque mois
-restent. Chaque modification est notée au moment où elle se fait, dans le journal du dernier point ; ces journaux restent tous.
-Écran : Réglages > Adaptations de plans > Points de retour (droit « plans »).
+demande, le serveur garde une photo de tout le réseau dans `prive/retours/`. Restent : les 5 dernières photos automatiques,
+toutes celles faites à la demande, et la dernière automatique de chaque mois sans photo à la demande. Chaque modification est notée
+au moment où elle se fait, avec les entités touchées, dans le journal du dernier point ; ces journaux restent tous.
+Écran : Réglages > Avancé > Sauvegardes du réseau. Voir, créer et télécharger : droit « attributs » ou « plans » ; restaurer : les deux.
 
 ## Relire les dépôts
 

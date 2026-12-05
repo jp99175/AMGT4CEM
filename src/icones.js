@@ -37,6 +37,7 @@ window.AMGT4CEM_Icones = (function () {
     unir: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5"/><path d="M19 3v5M16.5 5.5h5"/>',
     soustraire: '<circle cx="9" cy="13" r="5"/><circle cx="15" cy="13" r="5" stroke-dasharray="2 2"/><path d="M16.5 5.5h5"/>',
     modifier: '<path d="M4 18l5-8 5 5 6-9"/><circle cx="4" cy="18" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="14" cy="15" r="1.7"/><circle cx="20" cy="6" r="1.7"/>',
+    copier: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5V5a2 2 0 0 1 2-2h8.5A1.5 1.5 0 0 1 15 4.5V5"/>', // deux feuilles superposées
     // Fiche de consultation d'une entrée (src/ficheConsultation.js)
     chevronDroite: '<path d="M9 5l7 7-7 7"/>',
     retour: '<path d="M20 12H4M10 6l-6 6 6 6"/>',

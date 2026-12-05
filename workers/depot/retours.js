@@ -11,10 +11,12 @@
  *   prive/retours/photos/<id>.bin       la photo en un seul objet (peu de calcul) : "AMGTPT1\n", longueur de l'en-tête
  *                                       (4 octets), en-tête JSON, puis les fichiers bout à bout
  *   prive/retours/journal/<id>.json     { id, evenements: [...] } ; <id> = « depart » avant le premier point
- * Conservation des photos : les 20 plus récentes et la dernière de chaque mois. Les journaux et l'index restent.
+ * Conservation des photos (décision du 05/12/2026) : les 5 dernières automatiques, toutes celles faites à la demande, et la
+ * dernière automatique de chaque mois sans sauvegarde à la demande. Les journaux et l'index restent.
+ * Chaque modification notée porte aussi la liste des entités touchées (identifiant, genre et nom figés au moment de l'écriture).
  */
 
-export const RETOURS_GARDES = 20;
+export const AUTOMATIQUES_GARDEES = 5;
 const CLE_INDEX = 'prive/retours/index.json';
 export const clePhoto = (id) => `prive/retours/photos/${id}.bin`;
 const cleSegment = (id) => `prive/retours/journal/${id}.json`;
@@ -22,6 +24,7 @@ export const MOTIF_ID = /^r\d{8}_\d{6}(_\d+)?$/;
 const MAGIE = 'AMGTPT1\n';
 const MAX_LIGNES = 100; // lignes de détail gardées par modification (le reste est compté)
 const MAX_EVENEMENTS = 1000; // par journal
+const MAX_OBJETS = 1000; // entités gardées par modification (le reste est compté)
 const JSON_R2 = { httpMetadata: { contentType: 'application/json' } };
 
 /** Texte stable d'une valeur (clés triées) : deux contenus identiques écrits dans un autre ordre restent égaux. */
@@ -75,6 +78,21 @@ export function desassembler(octets) {
   return { entete, fichiers };
 }
 
+/** Identifiants des points dont la photo est gardée (voir la règle en tête de fichier). `points` : du plus ancien au plus récent. */
+export function photosAGarder(points) {
+  const avec = points.filter((p) => p.photo); // l'ordre de l'index fait foi (deux noms d'une même seconde ne se trient pas comme du texte)
+  const manuels = avec.filter((p) => p.motif === 'manuel');
+  const autos = avec.filter((p) => p.motif !== 'manuel');
+  const garder = new Set(manuels.map((p) => p.id));
+  for (const p of autos.slice(-AUTOMATIQUES_GARDEES)) garder.add(p.id);
+  const mois = (p) => p.id.slice(1, 7); // rAAAAMMJJ_…
+  const avecManuel = new Set(manuels.map(mois));
+  const dernier = new Map();
+  for (const p of autos) dernier.set(mois(p), p.id);
+  for (const [m, id] of dernier) if (!avecManuel.has(m)) garder.add(id);
+  return garder;
+}
+
 function cumuler(cible, comptes) {
   const c = { ...(cible || {}) };
   for (const [k, v] of Object.entries(comptes || {})) if (v) c[k] = (c[k] || 0) + v;
@@ -82,10 +100,10 @@ function cumuler(cible, comptes) {
 }
 
 /**
- * @param {object} outils  { HttpError, nomVersion, archivesAGarder, listerFichiers(env) -> [{ nom, cle }] , prochainP(env) }
+ * @param {object} outils  { HttpError, nomVersion, listerFichiers(env) -> [{ nom, cle }] , prochainP(env) }
  */
 export function creerRetours(outils) {
-  const { HttpError, nomVersion, archivesAGarder, listerFichiers, prochainP } = outils;
+  const { HttpError, nomVersion, listerFichiers, prochainP } = outils;
 
   async function lireIndex(env) {
     const o = await env.DEPOTS.get(CLE_INDEX);
@@ -106,7 +124,8 @@ export function creerRetours(outils) {
 
   /**
    * Note une modification dans le journal du dernier point (ou de `segment`). Ne fait jamais échouer l'écriture déjà faite.
-   * `evt` : { action, titre, lignes? } ; `comptes` : nombres cumulés sur le point.
+   * `evt` : { action, titre, lignes?, objets? } ; `comptes` : nombres cumulés sur le point.
+   * `objets` : entités touchées [{ cle, id, genre, nom, nature, quoi }].
    */
   async function noter(env, par, evt, comptes, segment) {
     try {
@@ -114,6 +133,7 @@ export function creerRetours(outils) {
       if (!id) { const { index } = await lireIndex(env); id = index.points.length ? index.points[index.points.length - 1].id : 'depart'; }
       const lignes = evt.lignes || [];
       const e = { date: new Date().toISOString(), par, action: evt.action, titre: evt.titre, lignes: lignes.slice(0, MAX_LIGNES), plus: Math.max(0, lignes.length - MAX_LIGNES) };
+      if (evt.objets) { e.objets = evt.objets.slice(0, MAX_OBJETS); e.objetsPlus = Math.max(0, evt.objets.length - MAX_OBJETS); }
       let ecrit = null;
       for (let essai = 0; essai < 6 && !ecrit; essai++) {
         const o = await env.DEPOTS.get(cleSegment(id));
@@ -150,7 +170,7 @@ export function creerRetours(outils) {
     try {
       const { index } = await lireIndex(env);
       const avec = index.points.filter((p) => p.photo).map((p) => p.id);
-      const garder = archivesAGarder(avec, RETOURS_GARDES);
+      const garder = photosAGarder(index.points);
       const partent = avec.filter((id) => !garder.has(id));
       if (!partent.length) return;
       await modifierIndex(env, (i) => { for (const p of i.points) if (partent.includes(p.id)) p.photo = false; });
@@ -166,10 +186,13 @@ export function creerRetours(outils) {
     try { compteurP = await prochainP(env); } catch (err) { console.error('compteur P', err); }
     const dbf = fichiers.find((f) => f.nom === 'shapefile/polygones.dbf');
     const objets = dbf && dbf.octets ? new DataView(dbf.octets.buffer, dbf.octets.byteOffset, dbf.octets.byteLength).getUint32(4, true) : null;
-    // Écriture conditionnelle : deux photos prises dans la même seconde reçoivent deux noms.
+    // Écriture conditionnelle : deux photos prises dans la même seconde reçoivent deux noms. Un nom déjà dans l'index reste
+    // pris même si sa photo a été retirée (sinon deux points partageraient le même journal).
+    const pris = new Set((await lireIndex(env)).index.points.map((p) => p.id));
     let id = null; let photo = null;
-    for (let n = 1; n <= 50 && !id; n++) {
+    for (let n = 1; n <= 60 && !id; n++) {
       const essai = `${nomVersion().replace(/^v/, 'r')}${n === 1 ? '' : `_${n}`}`;
+      if (pris.has(essai)) continue;
       photo = assembler({ id: essai, date, par, motif, libelle, objets, prochainP: compteurP }, fichiers);
       if (await env.DEPOTS.put(clePhoto(essai), photo, { httpMetadata: { contentType: 'application/octet-stream' }, onlyIf: { etagDoesNotMatch: '*' } })) id = essai;
     }
@@ -224,7 +247,7 @@ export function creerRetours(outils) {
 
   async function liste(env) {
     const { index } = await lireIndex(env);
-    return { points: [...index.points].reverse(), depart: index.depart || { comptes: {}, modifications: 0 }, telechargement: index.telechargement || null, gardes: RETOURS_GARDES };
+    return { points: [...index.points].reverse(), depart: index.depart || { comptes: {}, modifications: 0 }, telechargement: index.telechargement || null, gardes: AUTOMATIQUES_GARDEES };
   }
 
   /** Tous les journaux (pour la sauvegarde hors R2) : les 300 points les plus récents et le journal de départ. */

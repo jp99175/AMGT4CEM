@@ -252,7 +252,7 @@ Reglages.register({
   droit: 'utilisateurs',
   lignes: () => [
     ...(window.AMGT4CEM_SauvegardesEcran ? [{
-      texte: 'Sauvegardes',
+      texte: 'Nettoyage des versions',
       aide: 'Règle de conservation des anciennes versions (attributs, zones, shapefile) et nettoyage immédiat.',
       ecran: window.AMGT4CEM_SauvegardesEcran,
     }] : []),

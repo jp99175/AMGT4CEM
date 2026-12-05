@@ -529,7 +529,7 @@ async function lireJson(request) {
 }
 
 // Géométries et attributs dans R2 (workers/depot/geometries.js) : mêmes outils d'authentification que le reste du serveur.
-const routeGeometries = creerRoutesGeometries({ HttpError, intervenantCourant, exigerDroit, compteur, lireJson });
+const routeGeometries = creerRoutesGeometries({ HttpError, intervenantCourant, exigerDroit, aDroit, compteur, lireJson });
 
 async function routeAuth(request, env, url) {
   const p = url.pathname;

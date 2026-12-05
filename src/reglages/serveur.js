@@ -132,17 +132,6 @@ function monterPlans(conteneur) {
       h('span', { class: 'rgl-row__aide', text: 'Ouvre la carte en mode édition.' })),
     (() => { const c = h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true' }); c.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›'; return c; })());
   etiquettes.addEventListener('click', () => location.assign('home.html?page=carto&etiquettes=1'));
-  // Points de retour et sauvegarde du réseau (src/reglages/retoursEcran.js), affichés dans ce même écran.
-  const points = h('button', { type: 'button', class: 'rgl-row rgl-row--action' },
-    h('span', { class: 'rgl-row__body' },
-      h('span', { class: 'rgl-row__text', text: 'Points de retour' }),
-      h('span', { class: 'rgl-row__aide', text: 'Revenir à un état antérieur du réseau, ou en télécharger une copie.' })),
-    (() => { const c = h('span', { class: 'rgl-row__chevron', 'aria-hidden': 'true' }); c.innerHTML = window.AMGT4CEM_Icones ? AMGT4CEM_Icones.svg('chevronDroite') : '›'; return c; })());
-  points.addEventListener('click', () => {
-    if (!window.AMGT4CEM_RetoursEcran) return;
-    window.scrollTo(0, 0);
-    AMGT4CEM_RetoursEcran.monter(conteneur, { retour: () => monterPlans(conteneur) });
-  });
   // Un seul cadre « Outils de zone » : l'affichage du bouton (réglage de l'appareil) puis l'intégration au shapefile (données de tous).
   conteneur.append(
     h('p', { class: 'rgl-note', text: 'Outils d\'adaptation de la carte, réservés au droit « plans ».' }),
@@ -157,9 +146,6 @@ function monterPlans(conteneur) {
     h('section', { class: 'rgl-bloc' },
       h('h2', { class: 'rgl-bloc__titre', text: 'Étiquettes de plans' }),
       etiquettes),
-    h('section', { class: 'rgl-bloc' },
-      h('h2', { class: 'rgl-bloc__titre', text: 'Sauvegarde du réseau' }),
-      points),
     // Stockage des données : source de lecture (dépôt ou R2), état de R2, chargement initial (src/reglages/stockageEcran.js).
     ...(window.AMGT4CEM_StockageEcran ? [AMGT4CEM_StockageEcran.cadre()] : []),
     ...(window.AMGT4CEM_DepotEcran ? [AMGT4CEM_DepotEcran.cadre()] : []));
@@ -205,6 +191,13 @@ Reglages.register({
       pastille: 'Plans',
       aide: 'Outils d\'adaptation de la carte (zones, étiquettes de plans).',
       ...(AMGT4CEM_Auth.aDroit('plans', s) ? { ecran: ECRAN_PLANS } : { desactive: 'Réservé aux comptes disposant du droit « plans ».' }),
+    },
+    // Sauvegardes du réseau : droit « attributs » ou « plans » (restaurer : les deux) ; écran défini dans retoursEcran.js.
+    {
+      texte: 'Sauvegardes du réseau',
+      pastille: 'Attributs ou Plans',
+      aide: 'Sauvegarder, comparer, télécharger ou restaurer l\'état du réseau.',
+      ...((AMGT4CEM_Auth.aDroit('attributs', s) || AMGT4CEM_Auth.aDroit('plans', s)) && window.AMGT4CEM_RetoursEcran ? { ecran: window.AMGT4CEM_RetoursEcran } : { desactive: 'Réservé aux comptes disposant du droit « attributs » ou « plans ».' }),
     },
   ],
 });
