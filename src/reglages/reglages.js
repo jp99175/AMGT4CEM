@@ -20,7 +20,7 @@
  * Une ligne peut aussi ouvrir un SOUS-ÉCRAN (bouton « ‹ Réglages » pour revenir) :
  *   { texte, aide?, ecran: { id, titre, persistant?, monter: (conteneur) => void | Promise } }
  * `persistant` : le conteneur est gardé d'une ouverture à l'autre (utile pour une page qui s'attache à un élément une fois).
- * `pastille: 'Plans'` affiche le droit requis à côté du nom ; `desactive: 'raison'` grise la ligne (sans action).
+ * `pastille: 'Plans'` (ou `['Attributs', 'Plans']` : deux pastilles séparées par « + ») affiche le droit requis à côté du nom ; `desactive: 'raison'` grise la ligne (sans action).
  * Une ligne peut enfin porter un champ de réglage de l'appareil : { texte, aide?, champ: { unite, min, max, valeur(), enregistrer(n) } }.
  *
  * Mon appareil > Affichage (20/11/2026) : durée d'affichage et décalage du pointeur de mesure, dans un sous-écran.
@@ -282,10 +282,21 @@ function ligneChamp(l) {
   return h('label', { class: 'rgl-row' }, corpsLigne(l), h('span', { class: 'rgl-row__champ' }, input, h('span', { class: 'rgl-row__unite', text: c.unite || '' })));
 }
 
+/** Une pastille par droit ; avec plusieurs droits (liste), un « + » entre elles : il les faut tous. */
+function pastilles(p) {
+  const liste = Array.isArray(p) ? p : [p];
+  const out = [];
+  liste.forEach((t, i) => {
+    if (i) out.push(h('span', { class: 'rgl-pastille-plus', 'aria-label': 'et', text: '+' }));
+    out.push(h('span', { class: 'rgl-pastille', text: t }));
+  });
+  return out;
+}
+
 function corpsLigne(l) {
   // `pastille` : droit requis, affiché à côté du nom (même teinte que les droits de la page Utilisateurs).
   const nom = l.pastille
-    ? h('span', { class: 'rgl-row__text rgl-row__text--pastille' }, h('span', { text: l.texte }), h('span', { class: 'rgl-pastille', text: l.pastille }))
+    ? h('span', { class: 'rgl-row__text rgl-row__text--pastille' }, h('span', { text: l.texte }), ...pastilles(l.pastille))
     : h('span', { class: 'rgl-row__text', text: l.texte });
   return h('span', { class: 'rgl-row__body' }, nom, l.aide ? h('span', { class: 'rgl-row__aide', text: l.aide }) : null);
 }

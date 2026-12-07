@@ -113,6 +113,7 @@ html[data-app="reglages"] body {
 
 /* Droit requis, affiché à côté du nom d'une ligne (même teinte que les droits de la page Utilisateurs) */
 .rgl-row__text--pastille { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rgl-pastille-plus { font-weight: 700; color: var(--amgt-petrole); font-size: 14px; }
 .rgl-pastille { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: var(--amgt-petrole); color: #fff; }
 /* Ligne réservée à un droit que le compte n'a pas : grisée */
 .rgl-row--off { opacity: .45; cursor: not-allowed; }
@@ -239,53 +240,35 @@ html[data-app="reglages"] body {
 .rgl-sv__btn--discret { border-color: var(--amgt-bord-btn); }
 .rgl-sv__btn--large { width: 100%; margin: 0 0 6px; }
 .rgl-sv__btn:disabled { opacity: .4; cursor: default; }
-.rgl-sv__btn--refuse { opacity: .4; }
 .rgl-sv__situation { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
 .rgl-sv__btn--sauver { flex-direction: column; gap: 2px; min-height: 62px; font-size: 13px; }
 .rgl-sv__defile { overflow-x: auto; overflow-y: hidden; }
 .rgl-sv__ligne { display: block; }
 .rgl-sv__station { cursor: pointer; outline: none; }
 .rgl-sv__station:focus-visible rect { stroke: var(--amgt-petrole); stroke-width: 1.5; }
-.rgl-sv__choix { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.rgl-sv__choisie { flex: 1; min-width: 0; text-align: center; }
-.rgl-sv__btn--fleche { flex: none; width: 44px; padding: 0; }
-.rgl-sv__btn--avant .rgl-sv__ic { transform: scaleX(-1); }
-.rgl-sv__legende { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; font-size: 11px; color: var(--amgt-second); }
-.rgl-sv__legende > span { display: inline-flex; align-items: center; gap: 4px; }
-.rgl-sv__legende .rgl-sv__ic { color: var(--amgt-petrole); }
-.rgl-sv__lg { display: inline-block; width: 20px; height: 8px; box-sizing: border-box; }
-.rgl-sv__lg--pale { background: #a9c6cf; }
-.rgl-sv__lg--tirets { background: repeating-linear-gradient(90deg, var(--amgt-petrole) 0 3px, #fff 3px 6px); border-top: 2px solid var(--amgt-petrole); border-bottom: 2px solid var(--amgt-petrole); }
 .rgl-sv__tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .rgl-sv__btn--copier { border-color: var(--amgt-bord-btn); min-height: 36px; }
-.rgl-sv__section { margin-top: 6px; border: 1px solid var(--amgt-trait); border-radius: 8px; padding: 0 10px; }
-.rgl-sv__section--recent { background: var(--amgt-petrole-clair); border-color: var(--amgt-petrole-clair); }
-.rgl-sv__sec-tete { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 0; border: none; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.rgl-sv__sec-tete:disabled { cursor: default; }
-.rgl-sv__sec-tete > .rgl-sv__ic { color: var(--amgt-petrole); }
-.rgl-sv__sec-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rgl-sv__sec-texte b { font-size: 14px; }
-.rgl-sv__nombre { min-width: 52px; text-align: right; color: var(--amgt-petrole); font-size: 20px; font-weight: 700; line-height: 1.1; }
-.rgl-sv__nombre small { display: block; font-size: 11px; font-weight: 400; color: var(--amgt-second); }
-.rgl-sv__total { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding: 0 10px; }
-.rgl-sv__total .rgl-sv__nombre small { display: inline; }
-.rgl-sv__entite { padding: 6px 0; border-top: 1px solid #cfdde3; overflow-wrap: anywhere; }
-.rgl-sv__liste > .rgl-sv__entite:first-child { border-top-color: transparent; }
-.rgl-sv__section--recent > .rgl-sv__liste > .rgl-sv__entite:first-child { border-top: none; }
-.rgl-sv__changements { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; color: var(--amgt-second); font-size: 12px; }
-.rgl-sv__heure { text-align: right; white-space: nowrap; }
+.rgl-sv__entite { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; border-top: 1px solid #e3ecef; overflow-wrap: anywhere; }
+.rgl-sv__entite[hidden] { display: none; }
+.rgl-sv__liste { margin-top: 4px; }
+.rgl-sv__quoi { flex: none; max-width: 45%; text-align: right; color: var(--amgt-second); font-size: 12px; }
+.rgl-sv__plus { display: block; width: 100%; min-height: 40px; border: none; border-top: 1px solid #e3ecef; background: none; color: var(--amgt-petrole); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.rgl-sv__voletbloc { margin-top: 4px; border-top: 1px solid #e3ecef; }
+.rgl-sv__volet { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: none; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.rgl-sv__volet .rgl-sv__ic { color: var(--amgt-petrole); }
+.rgl-sv__refaire { background: var(--amgt-petrole-clair); border-color: var(--amgt-petrole-clair); }
+.rgl-sv__refaire .rgl-sv__entite { border-top-color: #cfdde3; }
+.rgl-sv__choisie { text-align: center; margin-top: 2px; }
+.rgl-sv__commandes { margin: 0 0 6px; }
+.rgl-sv__btn--sobre { border-color: transparent; background: none; color: var(--amgt-second); font-weight: 500; font-size: 13px; min-height: 40px; margin-bottom: 0; }
+.rgl-sv__synthese { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: var(--amgt-petrole-clair); }
 .rgl-sv__barre { display: flex; gap: 8px; padding: 6px 0 0; }
 .rgl-sv__barre .rgl-sv__btn { flex: 1; }
 @media (max-width: 374px) { .rgl-sv__barre { gap: 6px; } .rgl-sv__barre .rgl-sv__btn { padding: 0 4px; gap: 4px; font-size: 13px; } .rgl-sv__barre .rgl-sv__btn:first-child { flex: .8; } }
-/* Les commandes restent à portée quand la liste est dépliée (au-dessus de la barre Carte · Saisie · Réglages). */
-.rgl-sv > .rgl-sv__barre { position: sticky; bottom: calc(var(--amgt-nav-h, 0px) + var(--amgt-nav-safe, 0px)); z-index: 5; padding: 6px 0; background: var(--amgt-fond); }
-@media (min-width: 900px) { .rgl-sv > .rgl-sv__barre { bottom: 0; } }
 .rgl-sv__pied { text-align: center; font-size: 11px; color: var(--amgt-second); padding: 0 0 6px; }
 .rgl-sv p.rgl-sv__pied { margin: 0; }
 .rgl-sv__pied-alerte { color: #8a5a00; font-weight: 600; }
 .rgl-sv .rgl-sv__alerte { margin: 0 0 6px; padding: 8px 10px; border: 1px solid #e0b400; border-radius: 6px; background: #fff8e1; font-size: 12px; }
 .rgl-sv__carte .rgl-sv__alerte { margin: 6px 0 0; }
-.rgl-sv__rappel .rgl-sv__btn { width: 100%; margin: 0 0 6px; flex-direction: row-reverse; justify-content: space-between; border-color: var(--amgt-bord-btn); font-size: 13px; text-align: left; }
-.rgl-sv__reussi { background: #e8f4ec; border-color: #bfe0cb; }
 .rgl-sv__confirmation { border-color: var(--amgt-petrole); padding: 12px; font-size: 14px; }
 .rgl-sv__confirmation .rgl-input { margin-top: 10px; }

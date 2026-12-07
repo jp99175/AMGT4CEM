@@ -1,10 +1,11 @@
 /**
  * Réglages > Avancé > « Sauvegardes du réseau » (05/12/2026, maquette validée par Jph).
  *
- * Voir, créer et télécharger : droit « attributs » ou « plans » ; restaurer : les deux (le serveur reste seul juge).
+ * Écran allégé (maquette v0-03 validée par Jph le 07/12/2026). Il faut les deux droits « attributs » et « plans » (le serveur reste seul juge).
  * Chaque sauvegarde est une photo de tout le réseau (shapefile, attributs, zones, étiquettes) prise par le serveur avant chaque
- * grosse écriture ou à la demande (workers/depot/retours.js). La liste « Entités à contrôler » dit ce qu'il faudra vérifier ou
- * refaire si l'on restaure : elle relit les modifications notées au moment où elles se sont faites, sans rien recalculer.
+ * grosse écriture ou à la demande (workers/depot/retours.js). L'historique « Depuis cette sauvegarde » dit, une ligne par entité,
+ * ce qu'il faudra vérifier ou refaire si l'on restaure : il relit les modifications notées au moment où elles se sont faites.
+ * La restauration est un dernier recours : un seul bouton discret, confirmé par le mot RETOUR.
  * « Télécharger » fabrique sur l'appareil le ZIP TECH_Sauvegarde-reseau_AAAAMMJJ_FR.zip, à ranger hors de R2.
  */
 (function () {
@@ -296,17 +297,17 @@ const SVG = 'http://www.w3.org/2000/svg';
 const s = (tag, attrs) => { const n = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v); return n; };
 
 /**
- * Ligne du temps au formalisme du synoptique : les sauvegardes sont des stations, la partie non sauvegardée a un trait-tillé,
- * ce qui serait perdu en restaurant la sauvegarde choisie est pâli. `vus` : sauvegardes de la plus ancienne à la plus récente.
+ * Ligne du temps minimale, au formalisme du synoptique : les sauvegardes sont des stations, la partie non sauvegardée a un
+ * trait-tillé, ce qui serait perdu en restaurant la sauvegarde choisie est pâli. `vus` : de la plus ancienne à la plus récente.
  */
 function dessinerLigne(vus, choisi, choisir) {
   const n = vus.length + 1; // + « maintenant »
   const defile = n > 4;
-  const largeur = defile ? 46 + (n - 1) * PAS + 62 : LARGEUR;
-  const x = (i) => (n === 1 ? 282 : defile ? 46 + i * PAS : 46 + (i * 236) / (n - 1));
-  const y = 74;
+  const largeur = defile ? 34 + (n - 1) * PAS + 40 : LARGEUR;
+  const x = (i) => (n === 1 ? 172 : defile ? 34 + i * PAS : 34 + (i * 288) / (n - 1));
+  const y = 40;
   const sel = vus.findIndex((p) => p.id === choisi);
-  const svg = s('svg', { viewBox: `0 0 ${largeur} 106`, class: 'rgl-sv__ligne', role: 'group', 'aria-label': 'Ligne du temps des sauvegardes' });
+  const svg = s('svg', { viewBox: `0 0 ${largeur} 76`, class: 'rgl-sv__ligne', role: 'group', 'aria-label': 'Ligne du temps des sauvegardes' });
   svg.style.width = `${(largeur / LARGEUR) * 100}%`;
   const trait = (a, b, couleur) => svg.append(s('path', { d: `M${a} ${y}H${b}`, stroke: couleur, 'stroke-width': 10, fill: 'none' }));
   const xSel = sel < 0 ? x(n - 1) : x(sel);
@@ -316,13 +317,16 @@ function dessinerLigne(vus, choisi, choisir) {
   for (let i = 0; i < n; i++) {
     const p = vus[i] || null; // null : « maintenant »
     const perdu = sel >= 0 && i > sel; const on = i === sel;
-    const g = s('g', p ? { class: 'rgl-sv__station', tabindex: '0', role: 'button', 'aria-label': `Sauvegarde du ${jourHeure(p.date)}`, 'aria-pressed': on ? 'true' : 'false', 'data-id': p.id } : { class: 'rgl-sv__maintenant' });
-    if (p) g.append(s('rect', { x: x(i) - 22, y: 6, width: 44, height: 98, fill: 'transparent' }));
+    const nom = p ? `Sauvegarde du ${jourHeure(p.date)}${p.motif === 'manuel' ? ' (manuelle)' : ''}` : '';
+    const g = s('g', p ? { class: 'rgl-sv__station', tabindex: '0', role: 'button', 'aria-label': nom, 'aria-pressed': on ? 'true' : 'false', 'data-id': p.id } : { class: 'rgl-sv__maintenant' });
+    if (p) g.append(s('rect', { x: x(i) - 22, y: 0, width: 44, height: 76, fill: 'transparent' }));
     g.append(s('circle', { cx: x(i), cy: y, r: on ? 12 : 7.5, fill: on ? PETROLE : '#fff', stroke: on ? '#fff' : perdu ? PALE : PETROLE, 'stroke-width': on ? 2.5 : 3.5 }));
     if (on) g.append(s('circle', { cx: x(i), cy: y, r: 14.5, fill: 'none', stroke: PETROLE, 'stroke-width': 2 }));
-    const t = s('text', { transform: `translate(${x(i) - 2} ${y - 18}) rotate(-40)`, 'font-size': 12.5, fill: on ? PETROLE : perdu ? '#9aa1a8' : '#2b3238', 'font-weight': on ? 700 : 400 });
-    t.textContent = p ? jourHeure(p.date) : 'maintenant';
-    g.append(t);
+    if (!p) {
+      const t = s('text', { transform: `translate(${x(i) + 6} ${y - 15}) rotate(-25)`, 'text-anchor': 'end', 'font-size': 11.5, fill: '#9aa1a8' });
+      t.textContent = 'maintenant';
+      g.append(t);
+    }
     if (p && p.motif === 'manuel' && window.AMGT4CEM_Icones) {
       const d = s('g', { transform: `translate(${x(i) - 7} ${y + 15})`, color: PETROLE, class: 'rgl-sv__manuelle' });
       d.innerHTML = AMGT4CEM_Icones.svg('disquette', { taille: 14, trait: 1.5 });
@@ -330,35 +334,37 @@ function dessinerLigne(vus, choisi, choisir) {
     }
     if (p) {
       g.addEventListener('click', () => choisir(p.id));
-      g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choisir(p.id, true); } });
+      g.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choisir(p.id, true); return; }
+        const pas = ev.key === 'ArrowLeft' ? -1 : ev.key === 'ArrowRight' ? 1 : 0;
+        if (pas && vus[i + pas]) { ev.preventDefault(); choisir(vus[i + pas].id, true); }
+      });
     }
     svg.append(g);
   }
   return h('div', { class: 'rgl-sv__defile' }, svg);
 }
 
-function legende() {
-  const l = h('div', { class: 'rgl-sv__legende' },
-    h('span', {}, h('i', { class: 'rgl-sv__lg rgl-sv__lg--pale' }), 'perdu si restauré'),
-    h('span', {}, h('i', { class: 'rgl-sv__lg rgl-sv__lg--tirets' }), 'non sauvegardé'),
-    h('span', {}, icone('disquette', { taille: 13, trait: 1.5 }), 'manuelle'));
-  return l;
-}
+const COURT = { ajout: 'ajouté', contour: 'contour', retrait: 'retiré', nom: 'nom corrigé', attribut: 'attribut', suppression: 'supprimé', etiquette: 'étiquette', zone: 'zone', autre: 'modifié' };
+/** Ce qui a changé, en peu de mots (« contour · étiquette »). */
+const enCourt = (e) => NATURES.map(([c]) => c).filter((c) => e.changements.some((x) => x.nature === c)).map((c) => COURT[c]).join(' · ');
+const LIGNES_VISIBLES = 8;
 
-/** Liste d'entités : identifiant, genre et nom, puis chaque changement avec son heure. */
+/** Une ligne par entité : identifiant, genre et nom à gauche, ce qui a changé à droite. Au-delà de 8 lignes : « Tout voir ». */
 function dessinerListe(liste) {
   const bloc = h('div', { class: 'rgl-sv__liste' });
-  for (const e of triees(liste)) {
+  const toutes = triees(liste);
+  const lignes = toutes.map((e, i) => {
     const t = titreEntite(e);
-    const changements = h('div', { class: 'rgl-sv__changements' });
-    for (const c of [...e.changements].sort((a, b) => (a.date < b.date ? -1 : 1))) {
-      const p = morceaux(c.date);
-      changements.append(h('span', { class: 'rgl-sv__quoi', text: c.quoi.replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»') }),
-        h('span', { class: 'rgl-sv__heure', text: estAujourdhui(c.date) ? `${p.hour}:${p.minute}` : `${p.day}/${p.month} ${p.hour}:${p.minute}` }));
-    }
-    bloc.append(h('div', { class: 'rgl-sv__entite' },
-      h('div', {}, t.tete ? h('b', { text: t.tete }) : null, t.tete && t.suite ? ' · ' : null, t.suite),
-      changements));
+    return h('div', { class: 'rgl-sv__entite', hidden: i >= LIGNES_VISIBLES },
+      h('span', {}, t.tete ? h('b', { text: t.tete }) : null, t.tete && t.suite ? ' · ' : null, t.suite),
+      h('span', { class: 'rgl-sv__quoi', text: enCourt(e) }));
+  });
+  bloc.append(...lignes);
+  if (toutes.length > LIGNES_VISIBLES) {
+    const plus = h('button', { type: 'button', class: 'rgl-sv__plus', text: `Tout voir (${toutes.length})` });
+    plus.addEventListener('click', () => { lignes.forEach((l) => { l.hidden = false; }); plus.remove(); });
+    bloc.append(plus);
   }
   return bloc;
 }
@@ -380,8 +386,9 @@ function monter(conteneur) {
   let choisi = null; // identifiant de la sauvegarde choisie
   let occupe = false;
   let tour = 0; // une lecture dépassée ne doit pas écraser l'affichage
-  const ouvertes = new Set(); // sections dépliées
-  const journaux = new Map(); // id -> { cle, promesse }
+  const ouvertes = new Set(); // volets dépliés
+  const vusRefaire = new Set(); // restaurations dont la liste « À refaire » a déjà été proposée dépliée
+  const journaux = new Map(); // id -> { n, promesse }
 
   const points = () => liste.points;
   const indice = (id) => points().findIndex((p) => p.id === id);
@@ -397,22 +404,18 @@ function monter(conteneur) {
   }
   const lireSegments = (segments) => Promise.all(segments.map(async (x) => ({ ...x, journal: await lireJournal(points()[x.i]) })));
 
-  /** Les entités à contrôler pour la sauvegarde `id`, rangées en sections. */
+  /**
+   * Ce qui serait perdu en restaurant la sauvegarde `id` (`liste`, sans doublon) et ce qui l'a précédée (`avant` : la période
+   * entre la sauvegarde d'avant et celle-ci).
+   */
   async function analyser(id) {
     const k = indice(id);
-    const { perdus, reviendraient } = comparer(points(), k);
-    const [a, b] = await Promise.all([lireSegments(perdus), lireSegments(reviendraient)]);
-    const liens = relier([...a, ...b]);
-    const recent = rassembler(a.filter((x) => x.i === 0), liens);
-    const ancien = rassembler(a.filter((x) => x.i > 0), liens);
-    const retour = rassembler(b, liens);
-    const sections = [{ cle: 'recent', titre: 'Depuis la dernière sauvegarde', periode: `${court(points()[0].date)} → maintenant`, liste: recent.liste }];
-    if (k > 0) sections.push({ cle: 'ancien', titre: 'Modifications antérieures', periode: `${court(points()[k].date)} → ${court(points()[0].date)}`, liste: ancien.liste });
-    if (retour.liste.size) sections.push({ cle: 'retour', titre: 'Annulé par une restauration', periode: 'reviendrait avec ce point', liste: retour.liste });
-    return {
-      sections, total: fusionner(...sections.map((x) => x.liste)), annulees: retour.liste,
-      incomplet: recent.incomplet || ancien.incomplet || retour.incomplet, plusAncien: reviendraient.length > 0,
-    };
+    const { perdus } = comparer(points(), k);
+    const precedent = chemin(points(), k + 1).slice(0, 1);
+    const [a, b] = await Promise.all([lireSegments(perdus), lireSegments(precedent)]);
+    const tout = rassembler(a, relier([...a, ...b]));
+    const avant = rassembler(b, relier([...a, ...b]));
+    return { liste: tout.liste, avant: avant.liste, incomplet: tout.incomplet };
   }
 
   function boutonCopier(texte) {
@@ -444,7 +447,7 @@ function monter(conteneur) {
   /** La dernière restauration réussie, si elle est assez récente pour que sa liste « À refaire » reste proposée. */
   function derniereRestauration() {
     const r = points().find((p) => p.motif === 'retour' && p.cible);
-    return r && Date.now() - new Date(r.date).getTime() < JOURS_A_REFAIRE * 86400000 ? r : null;
+    return r && Date.now() - new Date(r.date).getTime() < JOURS_A_REFAIRE * 86400000 && points().some((p) => p.id === r.cible) ? r : null;
   }
 
   function carteSituation() {
@@ -454,7 +457,7 @@ function monter(conteneur) {
       const g = a.genres || {};
       const mot = (c) => (g[c] ? pluriel(g[c], ...GENRES[c]) : '');
       const autres = Object.keys(g).filter((c) => !GENRES[c]).map((c) => `${g[c]} ${c.replace(/_/g, ' ')}`);
-      for (const ligne of [[mot('station'), mot('tunnel')], [mot('planche'), mot('depot')], [mot('ouvrage_atypique')], [mot('autre'), ...autres]]) {
+      for (const ligne of [[mot('station'), mot('tunnel')], [mot('planche'), mot('depot'), mot('ouvrage_atypique')], [mot('autre'), ...autres]]) {
         const t = ligne.filter(Boolean).join(' · ');
         if (t) detail.append(h('div', { text: t }));
       }
@@ -468,8 +471,7 @@ function monter(conteneur) {
       dire(`Sauvegarde faite : ${jourHeure(p.date)}.`, 'ok');
     }));
     return h('div', { class: 'rgl-sv__carte rgl-sv__situation' },
-      h('div', {}, h('div', { class: 'rgl-sv__titre', text: 'Situation actuelle' }), detail,
-        a ? h('div', { class: 'rgl-sv__gros', text: entitesEnTexte(a.total) }) : null),
+      h('div', {}, a ? h('div', { class: 'rgl-sv__gros', text: entitesEnTexte(a.total) }) : h('div', { class: 'rgl-sv__titre', text: 'Situation actuelle' }), detail),
       sauver);
   }
 
@@ -480,7 +482,7 @@ function monter(conteneur) {
     corps.replaceChildren();
     if (window.AMGT4CEM_Stockage && AMGT4CEM_Stockage.source() !== 'r2') corps.append(h('p', { class: 'rgl-sv__alerte', text: 'La source de lecture est le dépôt : les sauvegardes ne couvrent que les données de R2.' }));
     const r = derniereRestauration();
-    if (r) corps.append(h('div', { class: 'rgl-sv__rappel' }, bouton(`À refaire après la restauration du ${jourHeure(r.date)}`, { icone: 'chevronDroite', trace: { taille: 19 }, clic: () => { if (!occupe) apresRestauration(r.id); } })));
+    if (r) corps.append(carteRefaire(r, moi));
     corps.append(carteSituation());
     const sauvegardes = vus();
     if (!sauvegardes.length) {
@@ -488,36 +490,23 @@ function monter(conteneur) {
       return;
     }
     if (!sauvegardes.some((p) => p.id === choisi)) choisi = sauvegardes[sauvegardes.length - 1].id;
-    const rang = sauvegardes.findIndex((p) => p.id === choisi);
-    const p = sauvegardes[rang];
+    const p = sauvegardes.find((x) => x.id === choisi);
     const choisir = (id, clavier) => { if (occupe || id === choisi) return; choisi = id; dire(''); principal(clavier ? 'station' : null); };
-    const aller = (pas, nom) => () => { const q = sauvegardes[rang + pas]; if (q && !occupe) { choisi = q.id; dire(''); principal(nom); } };
-    const avant = bouton('', { icone: 'chevronDroite', classe: 'rgl-sv__btn--fleche rgl-sv__btn--avant', nom: 'Sauvegarde précédente', clic: aller(-1, 'avant') });
-    const apres = bouton('', { icone: 'chevronDroite', classe: 'rgl-sv__btn--fleche rgl-sv__btn--apres', nom: 'Sauvegarde suivante', clic: aller(1, 'apres') });
-    avant.disabled = rang === 0; apres.disabled = rang === sauvegardes.length - 1;
     const ligne = dessinerLigne(sauvegardes, choisi, choisir);
     corps.append(h('div', { class: 'rgl-sv__carte' }, ligne,
-      h('div', { class: 'rgl-sv__choix' }, avant,
-        h('div', { class: 'rgl-sv__choisie', 'aria-live': 'polite' },
-          h('div', { class: 'rgl-sv__titre', text: jourHeure(p.date) }),
-          h('div', { class: 'rgl-sv__second', text: libelle(points(), p) }),
-          p.objets !== null && p.objets !== undefined ? h('div', { class: 'rgl-sv__second', text: entitesEnTexte(p.objets) }) : null),
-        apres),
-      legende()));
+      h('div', { class: 'rgl-sv__choisie', 'aria-live': 'polite' }, h('b', { text: jourHeure(p.date) }), ` · ${libelle(points(), p)}`)));
 
-    const journal = h('div', { class: 'rgl-sv__carte' }, h('div', { class: 'rgl-sv__tete' }, h('div', { class: 'rgl-sv__titre', text: 'Entités à contrôler' })), h('p', { class: 'rgl-sv__second', text: 'Lecture…' }));
-    const commandes = barre(p);
-    corps.append(journal, commandes, pied());
+    const journal = h('div', { class: 'rgl-sv__carte' }, h('div', { class: 'rgl-sv__tete' }, h('div', { class: 'rgl-sv__titre', text: 'Depuis cette sauvegarde' })), h('p', { class: 'rgl-sv__second', text: 'Lecture…' }));
+    corps.append(journal, commandes(p), pied());
 
     // la ligne montre la sauvegarde choisie
     requestAnimationFrame(() => {
       const g = ligne.querySelector(`[data-id="${choisi}"]`);
       if (!g) return;
-      if (rang === sauvegardes.length - 1) ligne.scrollLeft = ligne.scrollWidth;
+      if (choisi === sauvegardes[sauvegardes.length - 1].id) ligne.scrollLeft = ligne.scrollWidth;
       else { const a = g.getBoundingClientRect(); const b = ligne.getBoundingClientRect(); ligne.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2); }
       if (garderFocus === 'station') g.focus({ preventScroll: true });
     });
-    if (garderFocus === 'avant' || garderFocus === 'apres') { const b = garderFocus === 'avant' ? avant : apres; if (!b.disabled) b.focus({ preventScroll: true }); }
 
     analyser(p.id).then((a) => { if (moi === tour) remplirJournal(journal, p, a); }, (err) => {
       if (moi !== tour) return;
@@ -528,55 +517,95 @@ function monter(conteneur) {
   function remplirJournal(carte, p, a) {
     const texte = () => {
       const lignes = ['Réseau AMGT4CEM : entités à contrôler',
-        `Sauvegarde choisie : ${complet(p.date)} (${libelle(points(), p)})`,
-        `Entités : ${p.objets ?? '—'} dans cette sauvegarde, ${liste.actuel ? liste.actuel.total : '—'} actuellement`, ''];
-      for (const x of a.sections) lignes.push(`${x.titre} (${x.periode}) : ${entitesEnTexte(x.liste.size)}${x.liste.size ? ` : ${resumer(x.liste)}` : ''}`);
-      lignes.push(`Total : ${entitesEnTexte(a.total.size)}`);
+        `Depuis la sauvegarde du ${complet(p.date)} (${libelle(points(), p)})`,
+        `${entitesEnTexte(a.liste.size)}${a.liste.size ? ` : ${resumer(a.liste)}` : ''}`];
       if (a.incomplet) lignes.push('Liste incomplète : certains changements ne sont plus détaillés.');
-      if (a.total.size) lignes.push('', ...enTexte(a.total));
+      if (a.liste.size) lignes.push('', ...enTexte(a.liste));
       return lignes.join('\n');
     };
-    carte.replaceChildren(h('div', { class: 'rgl-sv__tete' }, h('div', { class: 'rgl-sv__titre', text: 'Entités à contrôler' }), boutonCopier(texte)));
-    if (a.plusAncien) carte.append(h('p', { class: 'rgl-sv__alerte', text: 'Depuis cette sauvegarde, le réseau a été ramené à un état plus ancien : la restaurer ferait aussi revenir ce qui avait été annulé.' }));
-    for (const x of a.sections) {
-      const n = x.liste.size;
-      const resume = h('span', { class: 'rgl-sv__sec-texte' }, h('b', { text: x.titre }), h('span', { class: 'rgl-sv__second', text: x.periode }), h('span', { text: n ? resumer(x.liste) : 'Aucune modification notée' }));
-      const nombre = h('span', { class: 'rgl-sv__nombre' }, h('span', { text: String(n) }), h('small', { text: n > 1 ? 'entités' : 'entité' }));
-      const fleche = icone(ouvertes.has(x.cle) ? 'replier' : 'chevronDroite', { taille: 19, trait: 1.3 });
-      const tete = h('button', { type: 'button', class: 'rgl-sv__sec-tete', 'aria-expanded': ouvertes.has(x.cle) ? 'true' : 'false' }, resume, nombre, n ? fleche : null);
-      const contenu = h('div', { hidden: !(n && ouvertes.has(x.cle)) });
-      if (n) contenu.append(dessinerListe(x.liste));
-      tete.disabled = !n;
-      tete.addEventListener('click', () => {
-        const ouvrir = contenu.hidden;
-        contenu.hidden = !ouvrir; tete.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
-        if (ouvrir) ouvertes.add(x.cle); else ouvertes.delete(x.cle);
-        if (window.AMGT4CEM_Icones) fleche.innerHTML = AMGT4CEM_Icones.svg(ouvrir ? 'replier' : 'chevronDroite', { taille: 19, trait: 1.3 });
-      });
-      carte.append(h('div', { class: `rgl-sv__section${x.cle === 'recent' ? ' rgl-sv__section--recent' : ''}` }, tete, contenu));
-    }
-    if (a.sections.length > 1) {
-      carte.append(h('div', { class: 'rgl-sv__total' }, h('b', { text: `Total depuis ${court(p.date)}` }),
-        h('span', { class: 'rgl-sv__nombre' }, h('span', { text: String(a.total.size) }), h('small', { text: a.total.size > 1 ? ' entités' : ' entité' }))));
-    }
-    if (a.incomplet) carte.append(h('p', { class: 'rgl-sv__alerte', text: 'Liste incomplète : certains changements ne sont plus détaillés. Contrôlez aussi les objets voisins.' }));
+    const n = a.liste.size;
+    carte.replaceChildren(h('div', { class: 'rgl-sv__tete' },
+      h('div', {}, h('span', { class: 'rgl-sv__titre', text: 'Depuis cette sauvegarde' }), ' ', h('span', { class: 'rgl-sv__second', text: `(${n})` })),
+      n ? boutonCopier(texte) : null));
+    carte.append(n ? dessinerListe(a.liste) : h('p', { class: 'rgl-sv__second', text: 'Aucune modification notée.' }));
+    if (a.incomplet) carte.append(h('p', { class: 'rgl-sv__alerte', text: 'Liste incomplète : certains changements ne sont plus détaillés.' }));
+    if (a.avant.size) carte.append(volet('avant', `Avant (${a.avant.size})`, () => dessinerListe(a.avant)));
   }
 
-  function barre(p) {
-    const charger = bouton('Télécharger', { icone: 'enregistrerLocal' });
+  /** Une ligne repliée « Titre (n) ›» qui montre la liste au toucher. */
+  function volet(cle, titre, contenu) {
+    const fleche = icone(ouvertes.has(cle) ? 'replier' : 'chevronDroite', { taille: 19, trait: 1.3 });
+    const tete = h('button', { type: 'button', class: 'rgl-sv__volet', 'aria-expanded': ouvertes.has(cle) ? 'true' : 'false' }, h('b', { text: titre }), fleche);
+    const corpsVolet = h('div', { hidden: !ouvertes.has(cle) });
+    if (ouvertes.has(cle)) corpsVolet.append(contenu());
+    tete.addEventListener('click', () => {
+      const ouvrir = corpsVolet.hidden;
+      if (ouvrir) { if (!corpsVolet.firstChild) corpsVolet.append(contenu()); ouvertes.add(cle); } else ouvertes.delete(cle);
+      corpsVolet.hidden = !ouvrir; tete.setAttribute('aria-expanded', ouvrir ? 'true' : 'false');
+      if (window.AMGT4CEM_Icones) fleche.innerHTML = AMGT4CEM_Icones.svg(ouvrir ? 'replier' : 'chevronDroite', { taille: 19, trait: 1.3 });
+    });
+    return h('div', { class: 'rgl-sv__voletbloc' }, tete, corpsVolet);
+  }
+
+  /**
+   * Après une restauration : ce qu'il faut refaire, au même format que l'historique. Dépliée tant que la restauration est le
+   * dernier événement. `r` : la sauvegarde prise juste avant la restauration (son journal contient la restauration).
+   */
+  function carteRefaire(r, moi) {
+    const ir = indice(r.id);
+    const cible = points().find((p) => p.id === r.cible);
+    const carte = h('div', { class: 'rgl-sv__carte rgl-sv__refaire' }, h('p', { class: 'rgl-sv__second', text: 'Lecture de la liste à refaire…' }));
+    if (ir === 0 && !vusRefaire.has(r.id)) { vusRefaire.add(r.id); ouvertes.add('refaire'); }
+    (async () => {
+      const { perdus } = comparer(points().slice(ir + 1), indice(r.cible) - ir - 1);
+      const decales = perdus.map((x) => ({ ...x, i: x.i + ir + 1 }));
+      const [segs, apres] = await Promise.all([lireSegments(decales), lireJournal(r)]);
+      const { liste: refaire, incomplet } = rassembler(segs);
+      // Garde-fou : un contour que le retour a changé sans qu'aucun journal ne l'explique est listé aussi.
+      const evt = apres.evenements.find((e) => e.action === 'retour');
+      const AVANT = { ajout: ['avait été retiré', 'retrait'], retrait: ['avait été ajouté', 'ajout'], contour: ['contour avait été modifié', 'contour'] };
+      for (const o of (evt && evt.objets) || []) if (!refaire.has(o.cle) && AVANT[o.nature]) ajouter(refaire, { ...o, quoi: AVANT[o.nature][0], nature: AVANT[o.nature][1] }, r.date);
+      if (moi !== tour) return;
+      const texte = () => [`Réseau AMGT4CEM : à refaire après la restauration du ${complet(r.date)}`,
+        `Réseau ramené à l'état du ${complet(cible.date)}`,
+        `${entitesEnTexte(refaire.size)}${refaire.size ? ` : ${resumer(refaire)}` : ''}`,
+        ...(incomplet ? ['Liste incomplète : certains changements ne sont plus détaillés.'] : []), '', ...enTexte(refaire)].join('\n');
+      const manques = ((evt && evt.lignes) || []).filter((l) => l.startsWith('Non remis : '));
+      const enfants = [];
+      if (manques.length) enfants.push(h('p', { class: 'rgl-statut rgl-statut--erreur', text: `Restauration incomplète : ${manques.map((l) => l.slice(12)).join(', ')} n'a pas été remis. Recommencez la restauration.` }));
+      enfants.push(refaire.size ? dessinerListe(refaire) : h('p', { class: 'rgl-sv__second', text: 'Aucune modification notée entre les deux états.' }));
+      if (incomplet) enfants.push(h('p', { class: 'rgl-sv__alerte', text: 'Liste incomplète : certains changements ne sont plus détaillés.' }));
+      if (r.photo) {
+        const charger = bouton(`Télécharger l'état d'avant (${court(r.date)})`, { icone: 'enregistrerLocal', classe: 'rgl-sv__btn--large rgl-sv__btn--discret' });
+        charger.addEventListener('click', () => agir(charger, 'Préparation…', async () => {
+          const nom = await telechargerPoint(r.id);
+          await relire();
+          dire(`Fichier ${nom} téléchargé : à ranger sur l'espace de l'équipe.`, 'ok');
+        }));
+        enfants.push(charger, h('p', { class: 'rgl-sv__second', text: 'Il contient les nouveaux contours à reprendre.' }));
+      }
+      const titre = `À refaire après la restauration du ${jourHeure(r.date)} (${refaire.size})`;
+      const tete = h('div', { class: 'rgl-sv__tete' }, h('div', { class: 'rgl-sv__titre', text: `À refaire (${refaire.size})` }), refaire.size ? boutonCopier(texte) : null);
+      carte.replaceChildren(tete, h('div', { class: 'rgl-sv__second', text: `Restauration du ${jourHeure(r.date)}` }));
+      carte.append(volet('refaire', refaire.size ? 'Voir la liste' : 'Rien à refaire', () => h('div', {}, ...enfants)));
+      carte.title = titre;
+    })().catch((err) => {
+      if (moi !== tour) return;
+      carte.replaceChildren(h('p', { class: 'rgl-statut rgl-statut--erreur', text: `Liste à refaire non lue : ${messageServeur(err)}` }), bouton('Réessayer', { classe: 'rgl-sv__btn--discret', clic: () => principal() }));
+    });
+    return carte;
+  }
+
+  function commandes(p) {
+    const charger = bouton('Télécharger', { icone: 'enregistrerLocal', classe: 'rgl-sv__btn--large' });
     charger.addEventListener('click', () => agir(charger, 'Préparation…', async () => {
       const nom = await telechargerPoint(p.id);
       await relire(); principal();
       dire(`Fichier ${nom} téléchargé : à ranger sur l'espace de l'équipe.`, 'ok');
     }));
-    const permis = AMGT4CEM_Auth.aDroit('plans') && AMGT4CEM_Auth.aDroit('attributs');
-    const restaurer = bouton('Restaurer ce point', { icone: 'annuler', classe: `rgl-sv__btn--plein${permis ? '' : ' rgl-sv__btn--refuse'}` });
-    restaurer.addEventListener('click', () => {
-      if (occupe) return;
-      if (!permis) { dire('Restaurer exige les deux droits : «\u00a0plans\u00a0» et «\u00a0attributs\u00a0».', 'erreur'); return; }
-      confirmer(p);
-    });
-    return h('div', { class: 'rgl-sv__barre' }, charger, restaurer);
+    const restaurer = bouton('Restaurer ce point…', { icone: 'annuler', classe: 'rgl-sv__btn--large rgl-sv__btn--sobre' });
+    restaurer.addEventListener('click', () => { if (!occupe) confirmer(p); });
+    return h('div', { class: 'rgl-sv__commandes' }, charger, restaurer);
   }
 
   function pied() {
@@ -592,10 +621,10 @@ function monter(conteneur) {
     const moi = ++tour;
     dire('');
     chaine({ nom: 'Restaurer', retour: () => { if (!occupe) principal(); } });
-    const synthese = h('div', { class: 'rgl-sv__synthese' }, h('p', { class: 'rgl-sv__second', text: 'Lecture de ce qui sera perdu…' }));
-    const mot = h('input', { type: 'text', class: 'rgl-input rgl-input--large', placeholder: 'Écrire RETOUR', 'aria-label': 'Écrire RETOUR pour confirmer', autocomplete: 'off', autocapitalize: 'characters' });
+    const synthese = h('div', { class: 'rgl-sv__synthese' }, h('span', { class: 'rgl-sv__second', text: 'Lecture de ce qui sera perdu…' }));
+    const mot = h('input', { type: 'text', class: 'rgl-input rgl-input--large', placeholder: 'RETOUR', 'aria-label': 'Écrire RETOUR pour confirmer', autocomplete: 'off', autocapitalize: 'characters' });
     const non = bouton('Annuler', { clic: () => { if (!occupe) principal(); } });
-    const oui = bouton('Restaurer', { icone: 'annuler', classe: 'rgl-sv__btn--rouge' });
+    const oui = bouton('Restaurer', { classe: 'rgl-sv__btn--rouge' });
     let lu = false;
     const juger = () => { oui.disabled = !lu || mot.value.trim().toUpperCase() !== 'RETOUR'; };
     juger();
@@ -612,87 +641,33 @@ function monter(conteneur) {
       if (window.AMGT4CEM_Stockage) await AMGT4CEM_Stockage.actualiser();
       await relire();
       choisi = null;
-      const r = points().find((x) => x.motif === 'retour' && x.cible === p.id);
-      if (r) apresRestauration(r.id); else { principal(); dire(`Le réseau est revenu à l'état du ${jourHeure(p.date)}. Rechargez les pages ouvertes.`, 'ok'); }
+      principal();
+      dire(`Réseau restauré au ${jourHeure(p.date)}. Rechargez les pages ouvertes.`, 'ok');
     }));
     corps.replaceChildren(h('div', { class: 'rgl-sv__carte rgl-sv__confirmation' },
       h('div', { class: 'rgl-sv__titre', text: `Restaurer le réseau au ${jourHeure(p.date)} ?` }),
-      h('div', { class: 'rgl-sv__second', text: `${libelle(points(), p)}${p.objets !== null && p.objets !== undefined ? ` · ${entitesEnTexte(p.objets)}` : ''}` }),
-      h('p', { text: 'Tout le réseau est remplacé : contours, attributs, zones dessinées, étiquettes.' }),
+      h('p', { class: 'rgl-sv__second', text: 'Tout le réseau est remplacé. L\'état actuel est d\'abord sauvegardé.' }),
+      p.motif === 'retour' ? h('p', { class: 'rgl-sv__second', text: 'Cela annule une restauration déjà faite.' }) : null,
       synthese,
-      h('p', { text: 'La situation actuelle est d\'abord sauvegardée. Les identifiants déjà donnés restent réservés.' }),
+      h('p', { class: 'rgl-sv__second', text: 'Tapez RETOUR pour confirmer' }),
       mot,
-      h('div', { class: 'rgl-sv__barre rgl-sv__barre--fixe' }, non, oui)));
+      h('div', { class: 'rgl-sv__barre' }, non, oui)));
     window.scrollTo(0, 0);
     analyser(p.id).then((a) => {
       if (moi !== tour) return;
-      const perdues = fusionner(...a.sections.filter((x) => x.cle !== 'retour').map((x) => x.liste));
-      synthese.replaceChildren(h('p', {}, h('b', { text: perdues.size ? `À refaire ensuite : ${entitesEnTexte(perdues.size)}` : 'Aucune modification notée depuis ce point.' }), perdues.size ? ` (${resumer(perdues)})` : null));
-      if (a.annulees.size) synthese.append(h('p', { class: 'rgl-sv__alerte', text: `${entitesEnTexte(a.annulees.size)} dont les changements avaient été annulés reviendraient aussi.` }));
-      if (a.incomplet) synthese.append(h('p', { class: 'rgl-sv__alerte', text: 'La liste est incomplète.' }));
+      const n = a.liste.size;
+      synthese.replaceChildren(...[h('b', { text: n ? `À refaire ensuite : ${entitesEnTexte(n)}` : 'Rien à refaire : aucune modification notée depuis ce point.' }),
+        n ? h('div', { class: 'rgl-sv__second', text: resumer(a.liste) }) : null,
+        a.incomplet ? h('div', { class: 'rgl-sv__second', text: 'Liste incomplète.' }) : null].filter(Boolean));
       lu = true; juger();
     }, (err) => {
       if (moi !== tour) return;
-      synthese.replaceChildren(h('p', { class: 'rgl-sv__alerte', text: `La liste de ce qui sera perdu n'a pas pu être lue (${messageServeur(err)}). Revenez en arrière et réessayez.` }));
-    });
-  }
-
-  /** Après une restauration (ou en y revenant) : ce qu'il faut refaire. `id` : la sauvegarde prise juste avant. */
-  function apresRestauration(id) {
-    const moi = ++tour;
-    chaine(null);
-    dire('');
-    const ir = indice(id); const r = points()[ir];
-    const cible = points().find((p) => p.id === r.cible);
-    const entete = h('div', { class: 'rgl-sv__carte rgl-sv__reussi' },
-      h('div', { class: 'rgl-sv__titre', text: `Réseau restauré au ${jourHeure(cible.date)}` }),
-      h('div', { class: 'rgl-sv__second', text: `${cible.objets !== null && cible.objets !== undefined ? `${entitesEnTexte(cible.objets)}. ` : ''}L'état d'avant est gardé : sauvegarde de ${court(r.date)}.` }));
-    const carte = h('div', { class: 'rgl-sv__carte' }, h('p', { class: 'rgl-sv__second', text: 'Lecture de la liste à refaire…' }));
-    const dessous = h('div', {});
-    if (r.photo) {
-      const charger = bouton(`Télécharger l'état d'avant (${court(r.date)})`, { icone: 'enregistrerLocal', classe: 'rgl-sv__btn--large' });
-      charger.addEventListener('click', () => agir(charger, 'Préparation…', async () => {
-        const nom = await telechargerPoint(r.id);
-        await relire();
-        dire(`Fichier ${nom} téléchargé : à ranger sur l'espace de l'équipe.`, 'ok');
-      }));
-      dessous.append(charger, h('p', { class: 'rgl-sv__pied', text: 'Il contient les nouveaux contours à reprendre.' }));
-    } else dessous.append(h('p', { class: 'rgl-sv__pied', text: 'La sauvegarde de l\'état d\'avant n\'est plus conservée.' }));
-    dessous.append(bouton('Voir les sauvegardes', { classe: 'rgl-sv__btn--large rgl-sv__btn--discret', clic: () => { if (!occupe) { dire(''); principal(); window.scrollTo(0, 0); } } }));
-    corps.replaceChildren(entete, carte, dessous);
-    window.scrollTo(0, 0);
-
-    (async () => {
-      const { perdus } = comparer(points().slice(ir + 1), indice(r.cible) - ir - 1);
-      const decales = perdus.map((x) => ({ ...x, i: x.i + ir + 1 }));
-      const [segs, apres] = await Promise.all([lireSegments(decales), lireJournal(r)]);
-      const { liste: refaire, incomplet } = rassembler(segs);
-      // Garde-fou : un contour que le retour a changé sans qu'aucun journal ne l'explique est listé aussi.
-      const evt = apres.evenements.find((e) => e.action === 'retour');
-      const AVANT = { ajout: ['avait été retiré', 'retrait'], retrait: ['avait été ajouté', 'ajout'], contour: ['contour avait été modifié', 'contour'] };
-      for (const o of (evt && evt.objets) || []) if (!refaire.has(o.cle) && AVANT[o.nature]) ajouter(refaire, { ...o, quoi: AVANT[o.nature][0], nature: AVANT[o.nature][1] }, r.date);
-      if (moi !== tour) return;
-      const manques = ((evt && evt.lignes) || []).filter((l) => l.startsWith('Non remis : '));
-      if (manques.length) entete.after(h('p', { class: 'rgl-statut rgl-statut--erreur', text: `Restauration incomplète : ${manques.map((l) => l.slice(12)).join(', ')} n'a pas été remis. Recommencez la restauration.` }));
-      const texte = () => [`Réseau AMGT4CEM : à refaire après la restauration du ${complet(r.date)}`,
-        `Réseau ramené à l'état du ${complet(cible.date)}`,
-        `${entitesEnTexte(refaire.size)}${refaire.size ? ` : ${resumer(refaire)}` : ''}`,
-        ...(incomplet ? ['Liste incomplète : certains changements ne sont plus détaillés.'] : []), '', ...enTexte(refaire)].join('\n');
-      carte.replaceChildren(h('div', { class: 'rgl-sv__tete' }, h('div', { class: 'rgl-sv__titre', text: `À refaire : ${entitesEnTexte(refaire.size)}` }), refaire.size ? boutonCopier(texte) : null),
-        refaire.size ? h('div', { class: 'rgl-sv__section rgl-sv__section--recent' }, dessinerListe(refaire)) : h('p', { class: 'rgl-sv__second', text: 'Aucune modification notée entre les deux états.' }));
-      if (incomplet) carte.append(h('p', { class: 'rgl-sv__alerte', text: 'Liste incomplète : certains changements ne sont plus détaillés.' }));
-    })().catch((err) => {
-      if (moi !== tour) return;
-      carte.replaceChildren(h('p', { class: 'rgl-statut rgl-statut--erreur', text: `Liste non lue : ${messageServeur(err)}` }), bouton('Réessayer', { classe: 'rgl-sv__btn--discret', clic: () => apresRestauration(id) }));
+      synthese.replaceChildren(h('span', { class: 'rgl-sv__second', text: `Ce qui sera perdu n'a pas pu être lu (${messageServeur(err)}). Revenez en arrière et réessayez.` }));
     });
   }
 
   corps.append(h('p', { class: 'rgl-sv__second', text: 'Lecture de l\'état du serveur…' }));
-  relire().then(() => {
-    // Juste après une restauration, tant qu'aucune autre sauvegarde n'a été prise, la liste « À refaire » reste affichée.
-    const p = points()[0];
-    if (p && p.motif === 'retour' && p.cible && points().some((x) => x.id === p.cible)) apresRestauration(p.id); else principal();
-  }).catch((err) => { corps.replaceChildren(); dire(messageServeur(err), 'erreur'); });
+  relire().then(() => principal()).catch((err) => { corps.replaceChildren(); dire(messageServeur(err), 'erreur'); });
 }
 
 window.AMGT4CEM_RetoursEcran = { id: 'reseau', titre: 'Sauvegardes du réseau', monter, chemin, comparer, entiteDeLigne };

@@ -85,7 +85,7 @@ Avant chaque grosse écriture du réseau (intégration au shapefile, dépôt, re
 demande, le serveur garde une photo de tout le réseau dans `prive/retours/`. Restent : les 5 dernières photos automatiques,
 toutes celles faites à la demande, et la dernière automatique de chaque mois sans photo à la demande. Chaque modification est notée
 au moment où elle se fait, avec les entités touchées, dans le journal du dernier point ; ces journaux restent tous.
-Écran : Réglages > Avancé > Sauvegardes du réseau. Voir, créer et télécharger : droit « attributs » ou « plans » ; restaurer : les deux.
+Écran : Réglages > Avancé > Sauvegardes du réseau. Voir, créer, télécharger et restaurer : les deux droits « attributs » et « plans » (depuis le 07/12).
 
 ## Relire les dépôts
 

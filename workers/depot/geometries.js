@@ -29,7 +29,7 @@
  *   POST /geometries/shapefile/<couche>/appliquer (plans)  lot C partie 2 : zones vers le shapefile (↓) et objets retirés vers les zones (↑)
  *
  * Sauvegardes du réseau et historique (04/12/2026, droits revus le 05/12, voir retours.js).
- * Voir, créer, télécharger : droit « attributs » ou « plans ». Revenir à un état : les deux droits.
+ * Voir, créer, télécharger et revenir à un état : les deux droits « attributs » et « plans » (depuis le 07/12).
  *   GET  /geometries/retours                           liste des points (le plus récent d'abord), dernier téléchargement, entités actuelles
  *   GET  /geometries/retours/historique[/<id|depart>]  modifications notées (toutes, ou celles qui suivent un point)
  *   GET  /geometries/retours/<id>/photo                photo du réseau (un seul fichier)
@@ -282,9 +282,9 @@ export async function planSauvegardes(env) {
 export function creerRoutesGeometries(ctx) {
   const { HttpError, intervenantCourant, exigerDroit, aDroit, compteur, lireJson } = ctx;
 
-  /** Remettre le réseau dans un état antérieur touche aux contours et aux attributs : les deux droits sont exigés. */
+  /** Les sauvegardes du réseau touchent aux contours et aux attributs : voir, créer, télécharger et restaurer exigent les deux droits (décision du 07/12). */
   function exigerRetour(u) {
-    if (!aDroit(u, 'plans') || !aDroit(u, 'attributs')) throw new HttpError(403, 'Restaurer exige les deux droits : « plans » et « attributs ».');
+    if (!aDroit(u, 'plans') || !aDroit(u, 'attributs')) throw new HttpError(403, 'Les sauvegardes du réseau exigent les deux droits : « plans » et « attributs ».');
   }
 
   /** Les fichiers qui forment « tout le réseau » : ceux que la photo d'un point de retour contient. */
@@ -1009,10 +1009,10 @@ export function creerRoutesGeometries(ctx) {
       return { status: 200, body: { etag, entrees: Object.keys(labels).length } };
     }
 
-    // ---- sauvegardes du réseau et historique (droit « attributs » ou « plans » ; revenir : les deux)
+    // ---- sauvegardes du réseau et historique (les deux droits « attributs » et « plans », pour tout)
     if (p === '/geometries/retours' || p.startsWith('/geometries/retours/')) {
       if (request.method === 'GET') {
-        await exigerDroit(request, env, 'attributs', 'plans');
+        exigerRetour(await exigerDroit(request, env, 'attributs', 'plans'));
         if (p === '/geometries/retours') return { status: 200, body: { ...(await retours.liste(env)), actuel: await entitesActuelles(env) } };
         if (p === '/geometries/retours/historique') return { status: 200, body: await retours.historiqueComplet(env) };
         let m = /^\/geometries\/retours\/historique\/([a-z0-9_]+)$/.exec(p);
@@ -1023,6 +1023,7 @@ export function creerRoutesGeometries(ctx) {
       }
       if (request.method !== 'POST') return null;
       const u = await exigerDroit(request, env, 'attributs', 'plans');
+      exigerRetour(u);
       if (p === '/geometries/retours') {
         if (!(await lirePointeur(env, 'polygones'))) throw new HttpError(409, 'Le vrai shapefile n\'est pas encore dans R2 : il n\'y a rien à garder.');
         const point = await retours.photographier(env, u.matricule, 'manuel', 'Point créé à la demande');
@@ -1036,7 +1037,7 @@ export function creerRoutesGeometries(ctx) {
         return { status: 200, body: { ok: true } };
       }
       const m = /^\/geometries\/retours\/([a-z0-9_]+)\/revenir$/.exec(p);
-      if (m && MOTIF_ID.test(m[1])) { exigerRetour(u); return revenir(env, u, m[1], d); }
+      if (m && MOTIF_ID.test(m[1])) return revenir(env, u, m[1], d);
       return null;
     }
 

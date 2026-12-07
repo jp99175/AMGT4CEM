@@ -192,12 +192,12 @@ Reglages.register({
       aide: 'Outils d\'adaptation de la carte (zones, étiquettes de plans).',
       ...(AMGT4CEM_Auth.aDroit('plans', s) ? { ecran: ECRAN_PLANS } : { desactive: 'Réservé aux comptes disposant du droit « plans ».' }),
     },
-    // Sauvegardes du réseau : droit « attributs » ou « plans » (restaurer : les deux) ; écran défini dans retoursEcran.js.
+    // Sauvegardes du réseau : les deux droits « attributs » et « plans » (badges séparés, signe +) ; écran défini dans retoursEcran.js.
     {
       texte: 'Sauvegardes du réseau',
-      pastille: 'Attributs ou Plans',
-      aide: 'Sauvegarder, comparer, télécharger ou restaurer l\'état du réseau.',
-      ...((AMGT4CEM_Auth.aDroit('attributs', s) || AMGT4CEM_Auth.aDroit('plans', s)) && window.AMGT4CEM_RetoursEcran ? { ecran: window.AMGT4CEM_RetoursEcran } : { desactive: 'Réservé aux comptes disposant du droit « attributs » ou « plans ».' }),
+      pastille: ['Attributs', 'Plans'],
+      aide: 'Sauvegarder, consulter l\'historique, restaurer.',
+      ...((AMGT4CEM_Auth.aDroit('attributs', s) && AMGT4CEM_Auth.aDroit('plans', s)) && window.AMGT4CEM_RetoursEcran ? { ecran: window.AMGT4CEM_RetoursEcran } : { desactive: 'Réservé aux comptes disposant des deux droits « attributs » et « plans ».' }),
     },
   ],
 });
