@@ -23,6 +23,8 @@ const JOURS_AVANT_ALERTE = 30; // dernière copie téléchargée trop ancienne
 const JOURS_A_REFAIRE = 30; // la liste « À refaire » reste proposée pendant ce délai
 const LARGEUR = 344; // largeur de dessin de la ligne du temps
 const PAS = 78; // écart entre deux sauvegardes quand la ligne défile
+const ANGLE = -45; // inclinaison de « maintenant » : celle des noms du synoptique (data/synoptique, rotate(-45))
+const HAUT = 102; // hauteur du dessin : laisse la place à « maintenant » en biais au-dessus du trait
 const PETROLE = '#0b5c75';
 const PALE = '#a9c6cf';
 
@@ -303,11 +305,12 @@ const s = (tag, attrs) => { const n = document.createElementNS(SVG, tag); for (c
 function dessinerLigne(vus, choisi, choisir) {
   const n = vus.length + 1; // + « maintenant »
   const defile = n > 4;
-  const largeur = defile ? 34 + (n - 1) * PAS + 40 : LARGEUR;
-  const x = (i) => (n === 1 ? 172 : defile ? 34 + i * PAS : 34 + (i * 288) / (n - 1));
-  const y = 40;
+  const largeur = defile ? 34 + (n - 1) * PAS + 56 : LARGEUR;
+  // la dernière station (« maintenant ») laisse ~50 px à droite pour l'étiquette en biais
+  const x = (i) => (n === 1 ? 120 : defile ? 34 + i * PAS : 34 + (i * 256) / (n - 1));
+  const y = 72;
   const sel = vus.findIndex((p) => p.id === choisi);
-  const svg = s('svg', { viewBox: `0 0 ${largeur} 76`, class: 'rgl-sv__ligne', role: 'group', 'aria-label': 'Ligne du temps des sauvegardes' });
+  const svg = s('svg', { viewBox: `0 0 ${largeur} ${HAUT}`, class: 'rgl-sv__ligne', role: 'group', 'aria-label': 'Ligne du temps des sauvegardes' });
   svg.style.width = `${(largeur / LARGEUR) * 100}%`;
   const trait = (a, b, couleur) => svg.append(s('path', { d: `M${a} ${y}H${b}`, stroke: couleur, 'stroke-width': 10, fill: 'none' }));
   const xSel = sel < 0 ? x(n - 1) : x(sel);
@@ -319,11 +322,11 @@ function dessinerLigne(vus, choisi, choisir) {
     const perdu = sel >= 0 && i > sel; const on = i === sel;
     const nom = p ? `Sauvegarde du ${jourHeure(p.date)}${p.motif === 'manuel' ? ' (manuelle)' : ''}` : '';
     const g = s('g', p ? { class: 'rgl-sv__station', tabindex: '0', role: 'button', 'aria-label': nom, 'aria-pressed': on ? 'true' : 'false', 'data-id': p.id } : { class: 'rgl-sv__maintenant' });
-    if (p) g.append(s('rect', { x: x(i) - 22, y: 0, width: 44, height: 76, fill: 'transparent' }));
+    if (p) g.append(s('rect', { x: x(i) - 22, y: 0, width: 44, height: HAUT, fill: 'transparent' }));
     g.append(s('circle', { cx: x(i), cy: y, r: on ? 12 : 7.5, fill: on ? PETROLE : '#fff', stroke: on ? '#fff' : perdu ? PALE : PETROLE, 'stroke-width': on ? 2.5 : 3.5 }));
     if (on) g.append(s('circle', { cx: x(i), cy: y, r: 14.5, fill: 'none', stroke: PETROLE, 'stroke-width': 2 }));
     if (!p) {
-      const t = s('text', { transform: `translate(${x(i) + 6} ${y - 15}) rotate(-25)`, 'text-anchor': 'end', 'font-size': 11.5, fill: '#9aa1a8' });
+      const t = s('text', { transform: `translate(${x(i) + 2} ${y - 14}) rotate(${ANGLE})`, 'text-anchor': 'start', 'font-size': 12, fill: '#6b747c' });
       t.textContent = 'maintenant';
       g.append(t);
     }
