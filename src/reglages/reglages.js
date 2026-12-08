@@ -266,6 +266,13 @@ Reglages.register({
       aide: 'Tout ce que contient le stockage R2, dossier par dossier (lecture seule).',
       ecran: window.AMGT4CEM_ArborescenceEcran,
     }] : []),
+    // Fonction temporaire (08/12/2026) : envoie une fois les repères de planches du dépôt dans R2, puis se retire (src/reglages/reperesPlanchesEcran.js).
+    ...(window.AMGT4CEM_ReperesPlanchesEcran && !AMGT4CEM_ReperesPlanchesEcran.estRetiree() ? [{
+      texte: 'Reprise des repères de planches',
+      pastille: 'Plans',
+      aide: 'Envoyer une fois dans R2 les repères de planches que seul le dépôt possède. Fonction temporaire.',
+      ...(AMGT4CEM_Auth.aDroit('plans') ? { ecran: window.AMGT4CEM_ReperesPlanchesEcran } : { desactive: 'Réservé aux comptes disposant du droit « plans ».' }),
+    }] : []),
   ],
 });
 
