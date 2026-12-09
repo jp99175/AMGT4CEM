@@ -26,10 +26,6 @@ const AMGT4CEM_Basemap = {
   _entries: [],
   _accessibilityChecks: {},
   _regionRingsPromise: null,
-  /** Dernière lecture du contour de la Région, gardée pour l'onglet (Réglages > Services et relais l'affiche, metroPublicEcran.js). */
-  _noterContour(etat) {
-    try { sessionStorage.setItem('amgt4cem.contourRegion.etat.v1', JSON.stringify(etat)); } catch (e) { /* stockage indisponible */ }
-  },
 
   // Sources d'orthophotos, dans l'ordre d'affichage du bouton de bascule.
   // `defaultOrder` : préférence quand aucun choix n'a été mémorisé pour l'année.
@@ -279,7 +275,7 @@ const AMGT4CEM_Basemap = {
   // ---- Découpe selon le contour de la Région ---------------------------------
 
   /**
-   * Contour de la Région (anneaux en WGS84), lu une seule fois dans UrbIS Adm
+   * Contour de la Région (anneaux en WGS84), lu une seule fois dans UrbIS Vector (couche Region)
    * (voir config.basemaps.flandre.regionBoundary). Résolu à `null` en cas
    * d'échec : les tuiles sont alors affichées entières, dans le rectangle
    * `bounds` seulement.
@@ -292,7 +288,7 @@ const AMGT4CEM_Basemap = {
       service: 'WFS',
       version,
       request: 'GetFeature',
-      typeName,
+      [String(version).startsWith('1') ? 'typeName' : 'typeNames']: typeName,
       outputFormat: 'application/json',
       srsName: AMGT4CEM_CONFIG.businessCRS.epsg,
     });
@@ -312,12 +308,12 @@ const AMGT4CEM_Basemap = {
           }
         }
         if (rings.length === 0) throw new Error('aucun polygone');
-        this._noterContour({ ok: true, anneaux: rings.length });
         return rings;
       })
       .catch((err) => {
         console.warn('[AMGT4CEM] Contour de la Région illisible, orthophotos Flandre non découpées :', err);
-        this._noterContour({ ok: false, raison: err instanceof TypeError ? 'refusé ou injoignable (CORS ou réseau)' : String(err.message || err) });
+        // Message visible (une fois par chargement) : sans contour, les images de Flandre débordent de la Région.
+        if (typeof AMGT4CEM_Toast !== 'undefined') AMGT4CEM_Toast.show('Orthophotos de Flandre : contour de la Région illisible, images non découpées.', 5000);
         return null;
       });
     return this._regionRingsPromise;

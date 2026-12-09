@@ -3,7 +3,7 @@
  * d'enregistrement. Elle vit dans des fichiers du dépôt, lus par tous au démarrage, et non dans le code :
  *
  *  - config/fonds-de-plan/services.json : fichier GÉNÉRAL — adresse du relais et URL de chaque service
- *    (clés : urbis, bruciel, urbis-orthophotos, flandre, urbis-adm, urbis-vector, geocodeur, urbis-topo) ;
+ *    (clés : urbis, bruciel, urbis-orthophotos, flandre, urbis-vector, geocodeur, urbis-topo) ;
  *  - un fichier par service pour ses réglages propres (couches, années, attribution, format...) :
  *    config/fonds-de-plan/{urbis,bruciel,urbis-orthophotos,flandre,geocodeur}.json et, pour les objets
  *    UrbIS Topo, config/urbis-topo/parametres.json (avec la sélection par défaut partagée).
@@ -147,7 +147,7 @@ const AMGT4CEM_Services = {
       bruciel: { entries: [...orthoEntries('bruciel', 'bruciel'), ...orthoEntries('urbis-orthophotos', 'bruxelles')] },
       flandre: {
         url: this._url('flandre'),
-        regionBoundary: { wfsUrl: this._url('urbis-adm'), ...(f.regionBoundary || {}) },
+        regionBoundary: { wfsUrl: this._url('urbis-vector'), ...(f.regionBoundary || {}) },
         regionBboxLambert: f.regionBboxLambert,
         attribution: f.attribution,
         entries: f.entries || [],
@@ -175,13 +175,7 @@ const AMGT4CEM_Services = {
     // Couche DITP-DIOV publique (non connecté) : adresse et couche de la Région lues dans services.json (clé `metro`),
     // copie de secours et délai fixés dans config.js.
     const m = (this._services && this._services.services && this._services.services.metro) || {};
-    // Même couche lue directement dans UrbIS Vector (clé `urbis-vector`, essai du 09/12/2026) : types MS et MT des surfaces de rue.
-    const v = (this._services && this._services.services && this._services.services['urbis-vector']) || {};
-    config.ditpDiovPublic = {
-      ...config.ditpDiovPublic,
-      wfsUrl: m.url || '', couche: m.couche || '',
-      urbisUrl: v.url || '', urbisCouche: v.couche || '', urbisCoucheRegion: v.coucheRegion || '',
-    };
+    config.ditpDiovPublic = { ...config.ditpDiovPublic, wfsUrl: m.url || '', couche: m.couche || '' };
 
     config.peLabelAnchorsRelayUrl = (this._services && this._services.relais && this._services.relais.url) || '';
   },

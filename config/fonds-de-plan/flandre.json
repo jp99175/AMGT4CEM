@@ -1,11 +1,11 @@
 {
   "version": 1,
   "date": "2026-10-07",
-  "note": "Orthophotos de la Flandre (Digitaal Vlaanderen, « Orthofotomozaïek, middenschalig, winteropnamen »), en plus de la série bruxelloise : quand une année existe dans les deux sources, l'utilisateur bascule de l'une à l'autre. Noms confirmés par un GetCapabilities réel : 25 cm jusqu'en 2021, 15 cm dès 2022 ; EPSG:3857 et 31370 déclarés (aucun `crs` forcé). Les entrées avec `period` sont des compilations de plusieurs campagnes ; la couche <nom>_vdc donne la date de vol. Les tuiles sont découpées selon le contour de la Région, lu dans UrbIS Adm (WFS, couche UrbisAdm:Mu ; URL = services.json « urbis-adm »), non testé ici : en cas d'échec, repli sur le rectangle `regionBboxLambert` (rien n'est découpé). URL dans services.json (clé « flandre »). `resolution` (texte libre affiché dans ⚙ Orthophotos) : renseignée d'après cette note pour les années isolées ; laissée vide pour les compilations multi-années (valeur non confirmée).",
+  "note": "Orthophotos de la Flandre (Digitaal Vlaanderen, « Orthofotomozaïek, middenschalig, winteropnamen »), en plus de la série bruxelloise : quand une année existe dans les deux sources, l'utilisateur bascule de l'une à l'autre. Noms confirmés par un GetCapabilities réel : 25 cm jusqu'en 2021, 15 cm dès 2022 ; EPSG:3857 et 31370 déclarés (aucun `crs` forcé). Les entrées avec `period` sont des compilations de plusieurs campagnes ; la couche <nom>_vdc donne la date de vol. Les tuiles sont découpées selon le contour de la Région, lu dans UrbIS Vector (WFS 2.0.0, couche urbisvector:Region, 1 polygone de 4 347 points lu le 09/12/2026 ; URL = services.json « urbis-vector »). L'ancien service UrbIS Adm (couche UrbisAdm:Mu) répond « Service WFS is disabled » depuis le 09/12/2026. En cas d'échec, repli sur le rectangle `regionBboxLambert` (rien n'est découpé). URL dans services.json (clé « flandre »). `resolution` (texte libre affiché dans ⚙ Orthophotos) : renseignée d'après cette note pour les années isolées ; laissée vide pour les compilations multi-années (valeur non confirmée).",
   "attribution": "&copy; Digitaal Vlaanderen",
   "regionBoundary": {
-    "version": "1.0.0",
-    "typeName": "UrbisAdm:Mu"
+    "version": "2.0.0",
+    "typeName": "urbisvector:Region"
   },
   "regionBboxLambert": [
     137000,

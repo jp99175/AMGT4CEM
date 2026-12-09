@@ -252,8 +252,8 @@ dans cette unique série, de façon transparente pour l'utilisateur :
   2005-2007 et 2008-2011) ne sont pas soulignées.
 
   **Emprise.** Les tuiles flamandes sont découpées selon le contour de la
-  Région de Bruxelles-Capitale, lu à la demande dans UrbIS Adm (WFS, couche
-  `UrbisAdm:Mu` = les 19 communes, `config.basemaps.flandre.regionBoundary`) :
+  Région de Bruxelles-Capitale, lu à la demande dans UrbIS Vector (WFS, couche
+  `urbisvector:Region` = le contour de la Région, ex UrbIS Adm `UrbisAdm:Mu`, `config.basemaps.flandre.regionBoundary`) :
   rien n'est affiché au-delà. Si cette lecture échoue (réseau, CORS, nom de
   couche — non testé depuis le bac à sable), les tuiles s'affichent entières
   dans le rectangle `regionBboxLambert` (approximatif). La découpe passe par
@@ -423,7 +423,7 @@ permanente côté application.
 **Où est configuré chaque service.** Plus rien n'est en dur dans `config.js` :
 - `config/fonds-de-plan/services.json` — fichier **général** : adresse du relais et
   URL de chaque service (`urbis`, `bruciel`, `urbis-orthophotos`, `flandre`,
-  `urbis-adm`, `geocodeur`, `urbis-topo`, `metro`) ;
+  `urbis-vector`, `geocodeur`, `urbis-topo`, `metro`) ;
 - un fichier par service pour ses réglages propres (couches, années, attribution,
   format, CRS, notes de provenance) : `config/fonds-de-plan/urbis.json`, `bruciel.json`,
   `urbis-orthophotos.json`, `flandre.json`, `geocodeur.json`, et

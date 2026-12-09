@@ -26,9 +26,9 @@
       "libelle": "Digitaal Vlaanderen — orthophotos 2000-2025 (WMS)",
       "url": "https://geo.api.vlaanderen.be/OMW/wms"
     },
-    "urbis-adm": {
-      "libelle": "UrbIS Adm — contour de la Région (WFS)",
-      "url": "https://geoservices-urbis.irisnet.be/geoserver/UrbisAdm/ows"
+    "urbis-vector": {
+      "libelle": "UrbIS Vector (ex UrbIS Adm) — contour de la Région (WFS)",
+      "url": "https://geoservices-vector.irisnet.be/geoserver/urbisvector/wfs"
     },
     "geocodeur": {
       "libelle": "UrbIS — recherche d'adresses",
@@ -42,12 +42,6 @@
       "libelle": "Bruxelles Mobilité (MobiGIS) — couche publique « Métro » : stations et tunnels (WFS)",
       "url": "https://data.mobility.brussels/geoserver/bm_public_transport/wfs",
       "couche": "bm_public_transport:Metro"
-    },
-    "urbis-vector": {
-      "libelle": "UrbIS Vector (ex UrbIS Adm) — surfaces de rue : stations (TYPE MS) et tunnels (TYPE MT) du métro, contour de la Région (WFS)",
-      "url": "https://geoservices-vector.irisnet.be/geoserver/urbisvector/wfs",
-      "couche": "urbisvector:StreetSurfaces",
-      "coucheRegion": "urbisvector:Region"
     },
     "eaux-souterraines": {
       "libelle": "Bruxelles Environnement — eaux (WFS) : stations piézométriques (monitoring_groundwater_level)",

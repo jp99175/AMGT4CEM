@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261209-1437'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261209-1451'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -169,7 +169,6 @@ const FICHIERS = [
   './src/reglages/attributs.js',
   './src/reglages/depotEcran.js',
   './src/reglages/integrationZones.js',
-  './src/reglages/metroPublicEcran.js',
   './src/reglages/reglages.css',
   './src/reglages/reglages.js',
   './src/reglages/remiseAZeroEcran.js',

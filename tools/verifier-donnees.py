@@ -258,8 +258,8 @@ def verifier_services():
         if not s or not url_ok.match(s.get("url", "")):
             err(f"services.json : service « {cle} » absent ou URL invalide (https attendu)")
         charger_json(os.path.join(CONFIG, rel), True)
-    if not (srv.get("services") or {}).get("urbis-adm", {}).get("url", "").startswith("https://"):
-        err("services.json : service « urbis-adm » absent ou URL invalide (https attendu)")
+    if not (srv.get("services") or {}).get("urbis-vector", {}).get("url", "").startswith("https://"):
+        err("services.json : service « urbis-vector » absent ou URL invalide (https attendu)")
 
 
 def main():
