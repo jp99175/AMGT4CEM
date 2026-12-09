@@ -43,6 +43,12 @@
       "url": "https://data.mobility.brussels/geoserver/bm_public_transport/wfs",
       "couche": "bm_public_transport:Metro"
     },
+    "urbis-vector": {
+      "libelle": "UrbIS Vector (ex UrbIS Adm) — surfaces de rue : stations (TYPE MS) et tunnels (TYPE MT) du métro, contour de la Région (WFS)",
+      "url": "https://geoservices-vector.irisnet.be/geoserver/urbisvector/wfs",
+      "couche": "urbisvector:StreetSurfaces",
+      "coucheRegion": "urbisvector:Region"
+    },
     "eaux-souterraines": {
       "libelle": "Bruxelles Environnement — eaux (WFS) : stations piézométriques (monitoring_groundwater_level)",
       "url": "https://ows.environnement.brussels/water"

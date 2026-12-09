@@ -205,6 +205,13 @@
   function applyConnectionAccess(connected) {
     const show = (el) => { if (el) el.style.display = connected ? '' : 'none'; };
 
+    // Nom de la couche des stations et tunnels : « Transport public - Métro » (données publiques) sans compte, « DITP-DIOV » (shapefile corrigé) avec un compte.
+    const nomMetro = connected ? 'DITP-DIOV' : 'Transport public - Métro';
+    const caseMetro = document.getElementById('amgt-layer-ditp-diov');
+    if (caseMetro && caseMetro.nextSibling && caseMetro.nextSibling.nodeType === Node.TEXT_NODE) caseMetro.nextSibling.textContent = ` ${nomMetro}\n      `;
+    const titreGenres = document.querySelector('#amgt-ditp-diov-picker .amgt-fs-picker-header h2');
+    if (titreGenres) titreGenres.textContent = `Genres ${nomMetro} à afficher`;
+
     AMGT4CEM_PatrimoineLayer.setAccess(connected);
     show(document.getElementById('amgt-layer-patrimoine').closest('.amgt-layer-row'));
     show(document.querySelector('.amgt-opacity-slider-row[data-layer="patrimoine"]'));

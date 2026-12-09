@@ -26,6 +26,10 @@ const AMGT4CEM_Basemap = {
   _entries: [],
   _accessibilityChecks: {},
   _regionRingsPromise: null,
+  /** Dernière lecture du contour de la Région, gardée pour l'onglet (Réglages > Services et relais l'affiche, metroPublicEcran.js). */
+  _noterContour(etat) {
+    try { sessionStorage.setItem('amgt4cem.contourRegion.etat.v1', JSON.stringify(etat)); } catch (e) { /* stockage indisponible */ }
+  },
 
   // Sources d'orthophotos, dans l'ordre d'affichage du bouton de bascule.
   // `defaultOrder` : préférence quand aucun choix n'a été mémorisé pour l'année.
@@ -308,10 +312,12 @@ const AMGT4CEM_Basemap = {
           }
         }
         if (rings.length === 0) throw new Error('aucun polygone');
+        this._noterContour({ ok: true, anneaux: rings.length });
         return rings;
       })
       .catch((err) => {
         console.warn('[AMGT4CEM] Contour de la Région illisible, orthophotos Flandre non découpées :', err);
+        this._noterContour({ ok: false, raison: err instanceof TypeError ? 'refusé ou injoignable (CORS ou réseau)' : String(err.message || err) });
         return null;
       });
     return this._regionRingsPromise;

@@ -96,6 +96,8 @@ async function monter(conteneur) {
   conteneur.append(
     h('p', { class: 'rgl-note', text: 'Réglages communs à tous les agents, enregistrés sur le serveur. À modifier uniquement si l\'un de ces services externes change d\'adresse.' }),
     h('section', { class: 'rgl-bloc rgl-bloc--formulaire' }, h('h2', { class: 'rgl-bloc__titre', text: 'Services externes' }), h('p', { class: 'rgl-aide', text: 'Par défaut, le fond UrbIS s\'affiche avec les tuiles ; le WMS n\'est utilisé qu\'en repli, si les tuiles ne répondent pas. « WMS seul » affiche toujours le WMS, pour tous les agents.' }), h('label', { class: 'rgl-champ' }, h('span', { text: 'Fond UrbIS — mode d\'affichage' }), mode), ...CHAMPS.slice(0, -1).map(ligne)),
+    // Essai du 09/12/2026 : source de la couche Métro publique et comparaison (src/reglages/metroPublicEcran.js).
+    ...(window.AMGT4CEM_MetroPublicEcran ? [AMGT4CEM_MetroPublicEcran.cadre()] : []),
     h('section', { class: 'rgl-bloc rgl-bloc--formulaire' }, h('h2', { class: 'rgl-bloc__titre', text: 'Relais d\'enregistrement' }),
       ligne(CHAMPS[CHAMPS.length - 1]),
       h('label', { class: 'rgl-champ' }, h('span', { text: 'Code administrateur' }), code),
