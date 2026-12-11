@@ -57,6 +57,14 @@ const AMGT4CEM_PATRIMOINE_CATALOG = [
     ],
   },
   {
+    id: 'points-kilometriques',
+    label: 'Points kilométriques (PK)',
+    theme: 'Autres',
+    // Plan AutoCAD des tunnels (parois, voies, PK tous les 5 m), recalé tronçon par tronçon sur nos stations (11/12/2026).
+    // Lu dans R2 (prive/geometries/json/pk.json, route /geometries/pk du serveur de dépôt) : rendu par src/pkLayer.js.
+    pk: true,
+  },
+  {
     id: 'plans-ensemble-500e',
     label: "Plans d'ensemble (1/500e)",
     theme: 'INFRAVIEW',

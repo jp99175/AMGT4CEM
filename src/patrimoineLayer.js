@@ -86,7 +86,8 @@ const AMGT4CEM_PatrimoineLayer = {
       if (this._externalLayers[id] === group) continue;
       group.eachLayer((layer) => {
         if (layer instanceof L.Marker) layer.setOpacity(factor);
-        else if (layer.setStyle) layer.setStyle({ opacity: factor });
+        else if (layer.setStyle) layer.setStyle({ opacity: factor * (layer.options.amgtOpacite || 1) });
+        else if (layer._redessiner) layer._redessiner(); // textes de la couche PK (src/pkLayer.js)
       });
     }
   },
@@ -157,6 +158,11 @@ const AMGT4CEM_PatrimoineLayer = {
           await AMGT4CEM_Interstation.whenReady();
           if (!AMGT4CEM_PatrimoineSelectionStore.getSelection()[id]) continue; // désélectionnée pendant l'attente
           subGroup = AMGT4CEM_Interstation.buildSubGroup(selection[id], this._opacityFactor);
+        } else if (entry.pk) {
+          // Plan des points kilométriques, lu dans R2 (src/pkLayer.js) : traits et textes de PK selon le zoom.
+          if (typeof AMGT4CEM_PkLayer === 'undefined') continue;
+          subGroup = await AMGT4CEM_PkLayer.buildSubGroup(selection[id], this._opacityFactor);
+          if (!AMGT4CEM_PatrimoineSelectionStore.getSelection()[id]) continue; // désélectionnée pendant le chargement
         } else {
           const features = await this._loadFeatures(entry);
           subGroup = this._buildSubGroup(entry.lieuxFile ? features.filter((f) => !this.lieuMasque(f.properties && f.properties.slug)) : features, selection[id]);

@@ -273,6 +273,13 @@ Reglages.register({
       aide: 'Envoyer une fois dans R2 les repères de planches que seul le dépôt possède. Fonction temporaire.',
       ...(AMGT4CEM_Auth.aDroit('plans') ? { ecran: window.AMGT4CEM_ReperesPlanchesEcran } : { desactive: 'Réservé aux comptes disposant du droit « plans ».' }),
     }] : []),
+    // Fonction temporaire (11/12/2026) : dépose dans R2 le plan des points kilométriques (pk.json), puis se retire (src/reglages/pkEnvoiEcran.js).
+    ...(window.AMGT4CEM_PkEnvoiEcran && !AMGT4CEM_PkEnvoiEcran.estRetiree() ? [{
+      texte: 'Envoi des points kilométriques',
+      pastille: 'Plans',
+      aide: 'Déposer dans R2 le fichier pk.json de la couche « Points kilométriques (PK) ». Fonction temporaire.',
+      ...(AMGT4CEM_Auth.aDroit('plans') ? { ecran: window.AMGT4CEM_PkEnvoiEcran } : { desactive: 'Réservé aux comptes disposant du droit « plans ».' }),
+    }] : []),
   ],
 });
 

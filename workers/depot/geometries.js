@@ -77,6 +77,11 @@ const cleFichier = (couche, version, ext) => `prive/geometries/shapefile/${couch
 const cleAttributs = (nom) => `prive/attributs/${nom}.json`;
 const prefixeArchives = (nom) => (nom === 'lieux' ? 'prive/geometries/json/archive/lieux/' : `prive/attributs/archive/${nom}/`);
 const CLE_LIEUX = 'prive/geometries/json/lieux.json';
+// Plan des points kilométriques (plan AutoCAD des tunnels recalé tronçon par tronçon, 11/12/2026) : lu par tout compte connecté,
+// déposé avec le droit « plans » (Réglages > Administration temporaire). Donnée de référence, hors des sauvegardes du réseau.
+const CLE_PK = 'prive/geometries/json/pk.json';
+const PREFIXE_ARCHIVE_PK = 'prive/geometries/json/archive/pk/';
+const MAX_PK_OCTETS = 8 * 1024 * 1024;
 export const prefixeVersions = (couche) => `prive/geometries/shapefile/${couche}/versions/`;
 const cleJournal = (couche, version) => `prive/geometries/depots/${couche}/${version}.json`;
 const cleZip = (couche, version) => `prive/geometries/depots/${couche}/${version}.zip`;
@@ -340,6 +345,26 @@ export function creerRoutesGeometries(ctx) {
   }
 
   /** Lecture d'un objet R2 avec ETag et 304 (If-None-Match). */
+  /** Contrôle du plan des points kilométriques avant dépôt : Lambert 72, tronçons, traits et textes dans l'emprise de Bruxelles. */
+  function controlerPk(c) {
+    const pb = [];
+    if (!c || typeof c !== 'object') return ['Contenu manquant.'];
+    if (c.crs !== 'EPSG:31370') pb.push('Coordonnées attendues en Lambert 72 (crs EPSG:31370).');
+    const lieux = c.lieux && typeof c.lieux === 'object' ? Object.entries(c.lieux) : [];
+    if (!lieux.length) pb.push('Aucun tronçon (lieux) dans le fichier.');
+    const ok = (q) => Array.isArray(q) && q.length === 2 && Number.isFinite(q[0]) && Number.isFinite(q[1]) && q[0] > 130000 && q[0] < 170000 && q[1] > 155000 && q[1] < 185000;
+    for (const [id, l] of lieux) {
+      if (!l || typeof l.nom !== 'string' || !Array.isArray(l.objets) || !Array.isArray(l.textes || [])) { pb.push(`Tronçon ${id} : nom, objets ou textes manquants.`); continue; }
+      for (const o of l.objets) {
+        if (!Array.isArray(o.lignes) || !o.lignes.every((li) => Array.isArray(li) && li.length >= 2 && li.every(ok))) { pb.push(`Tronçon ${id} : trait hors de Bruxelles ou mal formé.`); break; }
+      }
+      for (const t of l.textes || []) {
+        if (typeof t.texte !== 'string' || !ok([t.x, t.y])) { pb.push(`Tronçon ${id} : texte hors de Bruxelles ou mal formé.`); break; }
+      }
+    }
+    return pb;
+  }
+
   async function servir(request, env, cle, type) {
     const o = await env.DEPOTS.get(cle, { onlyIf: request.headers });
     if (!o) throw new HttpError(404, 'Introuvable dans R2.');
@@ -1050,6 +1075,7 @@ export function creerRoutesGeometries(ctx) {
         return { status: 200, body: { version: 3, prochain_id: e.identifiants.P, note: 'Copie du compteur P du serveur de dépôt.' } };
       }
       if (p === '/geometries/lieux') return servir(request, env, CLE_LIEUX, 'application/json; charset=utf-8');
+      if (p === '/geometries/pk') return servir(request, env, CLE_PK, 'application/json; charset=utf-8');
       let m = /^\/attributs\/([a-z0-9-]+)$/.exec(p);
       if (m) {
         if (!ATTRIBUTS.includes(m[1])) throw new HttpError(404, 'Attributs inconnus.');
@@ -1081,6 +1107,31 @@ export function creerRoutesGeometries(ctx) {
         return servir(request, env, cleZip(m[1], m[2]), 'application/zip');
       }
       return null;
+    }
+
+    // ---- plan des points kilométriques (droit « plans ») : premier dépôt, ou remplacement de la version lue (etagBase)
+    if (request.method === 'POST' && p === '/geometries/pk') {
+      const u = await exigerDroit(request, env, 'plans');
+      const d = await lireJson(request);
+      const pb = controlerPk(d.contenu);
+      if (pb.length) throw new HttpError(400, pb.slice(0, 5).join(' '));
+      const contenu = { ...d.contenu, deposeLe: new Date().toISOString(), deposePar: u.matricule };
+      const texte = JSON.stringify(contenu);
+      if (texte.length > MAX_PK_OCTETS) throw new HttpError(413, 'Fichier trop gros (8 Mo au maximum).');
+      let ecrit;
+      if (d.etagBase === null || d.etagBase === undefined) {
+        ecrit = await env.DEPOTS.put(CLE_PK, texte, { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagDoesNotMatch: '*' } });
+        if (!ecrit) throw new HttpError(409, 'Le plan des points kilométriques est déjà dans R2 : relis-le avant de le remplacer.');
+      } else {
+        if (typeof d.etagBase !== 'string') throw new HttpError(400, 'Version de départ invalide.');
+        const o = await env.DEPOTS.get(CLE_PK);
+        if (!o) throw new HttpError(409, 'Le fichier a disparu de R2 entre-temps : recommence.');
+        if (o.httpEtag !== d.etagBase && o.etag !== d.etagBase) throw new HttpError(409, 'Le fichier a changé dans R2 entre-temps : recommence.');
+        await env.DEPOTS.put(`${PREFIXE_ARCHIVE_PK}${new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15)}.json`, await o.arrayBuffer(), { httpMetadata: { contentType: 'application/json' } });
+        ecrit = await env.DEPOTS.put(CLE_PK, texte, { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } });
+        if (!ecrit) throw new HttpError(409, 'Le fichier a changé dans R2 entre-temps : recommence.');
+      }
+      return { status: 200, body: { etag: ecrit.httpEtag, troncons: Object.keys(contenu.lieux).length } };
     }
 
     // ---- zones dessinées (droit « plans »)

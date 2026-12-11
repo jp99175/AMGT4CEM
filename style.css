@@ -814,6 +814,26 @@ html, body {
   box-shadow: 0 0 2px rgba(0,0,0,0.4);
 }
 
+/* Textes de la couche « Points kilométriques (PK) » (src/pkLayer.js) : petits, sans fond, lisibles sur le plan. */
+.amgt-pk-label {
+  background: transparent;
+  border: none;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.amgt-pk-label__text {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff;
+}
+.amgt-pk-label__text--note {
+  font-weight: 400;
+  font-style: italic;
+}
+
 /* Conteneur des textes PE_info (codes de tronçon)/PE_label (références de
    planche) — voir scaledText.js. Fond/bordure Leaflet par défaut retirés,
    comme .amgt-patrimoine-label ; `pointer-events: none` en plus (et pas
