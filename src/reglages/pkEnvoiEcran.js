@@ -76,7 +76,7 @@ async function monter(conteneur) {
     corps.append(ligne('Dans R2', r2
       ? `${decrire(resumer(r2.contenu))}${r2.contenu.deposeLe ? `, déposé le ${new Date(r2.contenu.deposeLe).toLocaleString('fr-BE')}` : ''}`
       : 'aucun fichier'));
-    dire(r2 ? 'Le fichier est dans R2. La couche « Points kilométriques (PK) » peut être affichée.' : 'R2 n\'a pas encore le fichier pk.json.', r2 ? 'ok' : null);
+    dire(r2 ? 'Le fichier est dans R2. Les blocs se calent avec « Dessiner une zone » ; la couche « PK validés » montre les blocs validés.' : 'R2 n\'a pas encore le fichier pk.json.', r2 ? 'ok' : null);
 
     // Choix du fichier sur l'appareil, puis contrôle et envoi.
     const choix = h('input', { type: 'file', accept: '.json,application/json' });

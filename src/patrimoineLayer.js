@@ -270,6 +270,16 @@ const AMGT4CEM_PatrimoineLayer = {
    * Recharge les lieux constitués (couches du catalogue qui ont `lieuxFile`) après un enregistrement de l'outil
    * « Dessiner une zone » : sans cela, un lieu supprimé ou renommé resterait affiché jusqu'au rechargement de la page.
    */
+  /** Couche des PK validés : oublie le sous-groupe construit pour le reconstruire à la prochaine mise à jour (après une validation de bloc). */
+  rechargerPk() {
+    const id = 'points-kilometriques';
+    if (this._subGroups[id]) {
+      this._group.removeLayer(this._subGroups[id]);
+      delete this._subGroups[id];
+    }
+    return this.refresh();
+  },
+
   reloadLieux() {
     for (const e of AMGT4CEM_PATRIMOINE_CATALOG) {
       if (!e.lieuxFile) continue;

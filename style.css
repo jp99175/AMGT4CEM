@@ -1308,6 +1308,11 @@ html, body {
 #amgt-lieux-panel .amgt-lieux-combo-liste { position: fixed; margin: 0; padding: 2px 0; list-style: none; overflow: auto; background: #fff; border: 1px solid #b8c7cf; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25); z-index: 2000; }
 #amgt-lieux-panel .amgt-lieux-combo-liste li { display: flex; align-items: center; gap: 4px; padding: 3px 6px; cursor: pointer; }
 #amgt-lieux-panel .amgt-lieux-combo-liste li:hover { background: #e8f1f4; }
+#amgt-lieux-panel .amgt-lieux-combo-liste li.amgt-lieux-combo-titre { cursor: default; font-size: 12px; color: #5b6b73; padding-top: 6px; border-top: 1px solid #d5e0e5; }
+#amgt-lieux-panel .amgt-lieux-combo-liste li.amgt-lieux-combo-titre:hover { background: none; }
+#amgt-lieux-panel .amgt-lieux-combo-etat { font-size: 12px; color: #854F0B; white-space: nowrap; }
+#amgt-lieux-panel .amgt-lieux-combo-etat--ok { color: #3B6D11; }
+#amgt-lieux-panel.amgt-lieux--bloc .amgt-lieux-nomrow, #amgt-lieux-panel.amgt-lieux--bloc .amgt-lieux-corps, #amgt-lieux-panel.amgt-lieux--bloc .amgt-lieux-modes, #amgt-lieux-panel.amgt-lieux--bloc .amgt-lieux-compte, #amgt-lieux-panel.amgt-lieux--bloc [data-a="t-mode"][data-e="point"], #amgt-lieux-panel.amgt-lieux--bloc [data-a="t-suppr"] { display: none; }
 #amgt-lieux-panel .amgt-lieux-combo-liste li.amgt-lieux-combo-cur { font-weight: 600; }
 #amgt-lieux-panel .amgt-lieux-combo-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #amgt-lieux-panel .amgt-lieux-combo-liste li button { padding: 0 6px; }

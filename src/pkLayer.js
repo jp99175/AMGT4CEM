@@ -1,5 +1,5 @@
 /**
- * Couche « Points kilométriques (PK) » des Plans patrimoine (rubrique Autres), entrée `pk: true` du catalogue.
+ * Couche « PK validés » (ex- « Points kilométriques (PK) ») des Plans patrimoine (rubrique Autres), entrée `pk: true` du catalogue.
  *
  * Source : prive/geometries/json/pk.json dans R2, lu par le serveur de dépôt (GET /geometries/pk, compte connecté).
  * Contenu : le plan AutoCAD plan_tunnel-draft-test.dxf (parois « Beton », voies « rail », textes de PK « Cumulée »),
@@ -34,6 +34,7 @@ const AMGT4CEM_PkLayer = {
     const traits = [];
     const textes = [];
     for (const l of Object.values(j.lieux || {})) {
+      if (l.etat !== 'validé') continue; // la couche ne montre que les blocs validés (les autres se calent dans « Dessiner une zone »)
       for (const o of l.objets || []) traits.push({ couche: o.couche, lignes: o.lignes, nom: l.nom, calage: l.calage || {} });
       for (const t of l.textes || []) {
         const n = /^\d+$/.test(t.texte) ? Number(t.texte) : null;
@@ -41,7 +42,14 @@ const AMGT4CEM_PkLayer = {
       }
     }
     this._donnees = { traits, textes, source: j.source || {}, exclus: j.exclus || [] };
+    if (!traits.length) AMGT4CEM_PatrimoineLayer._bandeau('PK validés : aucun bloc n\'est encore validé (Dessiner une zone, liste « Blocs de rail (PK) »).');
     return this._donnees;
+  },
+
+  /** Oublie les données lues : la prochaine construction de la couche relit pk.json (après une validation de bloc). */
+  recharger() {
+    this._donnees = null;
+    if (typeof AMGT4CEM_PatrimoineLayer !== 'undefined' && AMGT4CEM_PatrimoineLayer.rechargerPk) AMGT4CEM_PatrimoineLayer.rechargerPk();
   },
 
   async buildSubGroup(color, opacity) {
@@ -71,7 +79,7 @@ const AMGT4CEM_PkLayer = {
       const td = document.createElement('td'); td.textContent = b;
       tr.append(th, td); table.append(tr);
     };
-    ligne('Plan', 'Points kilométriques (PK)');
+    ligne('Plan', 'PK validés');
     ligne('Tronçon', t.nom);
     ligne('Calque', t.couche === 'rail' ? 'Voies (rail)' : 'Parois (Beton)');
     ligne('Calage', t.calage.methode);
