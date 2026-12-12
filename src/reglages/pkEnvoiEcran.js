@@ -47,7 +47,7 @@ function controler(j) {
 async function lireR2() {
   try {
     const r = await AMGT4CEM_Auth.call(`/geometries/pk?t=${Date.now()}`, { reponse: true });
-    return { contenu: await r.json(), etag: r.headers.get('ETag') };
+    return { contenu: await r.json(), etag: (r.headers.get('ETag') || '').replace(/^W\//, '') }; // ETag faible (W/) rendu par Cloudflare : sans le préfixe
   } catch (err) {
     if (err.status === 404) return null;
     throw err;

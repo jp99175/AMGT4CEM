@@ -97,7 +97,7 @@ const AMGT4CEM_LieuxTool = {
     this._pk = null;
     try {
       const r = await AMGT4CEM_Auth.call(`/geometries/pk?t=${Date.now()}`, { reponse: true });
-      this._pk = { contenu: await r.json(), etag: r.headers.get('ETag') };
+      this._pk = { contenu: await r.json(), etag: (r.headers.get('ETag') || '').replace(/^W\//, '') }; // ETag faible (W/) rendu par Cloudflare : sans le préfixe
     } catch (err) { /* pas de fichier pk.json (404) ou hors connexion */ }
   },
 

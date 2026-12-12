@@ -1126,7 +1126,8 @@ export function creerRoutesGeometries(ctx) {
         if (typeof d.etagBase !== 'string') throw new HttpError(400, 'Version de départ invalide.');
         const o = await env.DEPOTS.get(CLE_PK);
         if (!o) throw new HttpError(409, 'Le fichier a disparu de R2 entre-temps : recommence.');
-        if (o.httpEtag !== d.etagBase && o.etag !== d.etagBase) throw new HttpError(409, 'Le fichier a changé dans R2 entre-temps : recommence.');
+        const sansW = (e) => String(e).replace(/^W\//, ''); // Cloudflare rend l'ETag faible (W/"…") à la lecture : on compare sans ce préfixe
+        if (sansW(o.httpEtag) !== sansW(d.etagBase) && sansW(o.etag) !== sansW(d.etagBase)) throw new HttpError(409, 'Le fichier a changé dans R2 entre-temps : recommence.');
         await env.DEPOTS.put(`${PREFIXE_ARCHIVE_PK}${new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15)}.json`, await o.arrayBuffer(), { httpMetadata: { contentType: 'application/json' } });
         ecrit = await env.DEPOTS.put(CLE_PK, texte, { httpMetadata: { contentType: 'application/json' }, onlyIf: { etagMatches: o.etag } });
         if (!ecrit) throw new HttpError(409, 'Le fichier a changé dans R2 entre-temps : recommence.');
