@@ -974,7 +974,7 @@ data/                        données destinées à R2 (quittent le dépôt à l
   shapefile/                 polygones.* (shapefiles Lambert 72, champ `id` seul) + identifiants.json — voir section 4
   ditp-diov/                     référentiel stations/tunnels/tronçons (polygones.json, lignes.json)
   plans-patrimoine/          référentiel des planches, étiquettes (écrites via le relais), fichiers legacy, temp-delta-mod
-  nappe/                     intervalles.json (bandes entre isopièzes, précalculées) → R2 public/nappe/
+  nappe/                     (vide : les intervalles colorés sont dans R2, public/nappe/intervalles.json, importés par nappe-sync le 14/12/2026 ; copie de secours : l'historique git avant le commit de retrait)
   signalements/              vocabulaire.json : natures, types, domaines techniques → R2 privé
 workers/                     Workers Cloudflare :
   depot/                     serveur de dépôt (comptes, signalements, R2) : référence AAAA-NNNN

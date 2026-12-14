@@ -427,7 +427,7 @@ const AMGT4CEM_NappeLayer = {
         for (const f of features.list) { const v = Number(f.properties && f.properties[part.attributNiveau]); if (Number.isFinite(v)) { min = Math.min(min, v); max = Math.max(max, v); } }
       }
       if (bandes) {
-        // Polygones précalculés (data/nappe/intervalles.json) ; à défaut, calcul par grille.
+        // Polygones précalculés (R2 public/nappe/intervalles.json) ; à défaut, calcul par grille.
         const drawn = bandes.fichier ? await this._renderBandPolygons(part, bbox, min, max, token, cfg) : false;
         if (token !== this._fetchToken) return null;
         if (!drawn) this._renderBands(fetched.list, part, min, max);
