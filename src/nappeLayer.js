@@ -428,7 +428,7 @@ const AMGT4CEM_NappeLayer = {
       }
       if (bandes) {
         // Polygones précalculés (data/nappe/intervalles.json) ; à défaut, calcul par grille.
-        const drawn = bandes.fichier ? await this._renderBandPolygons(part, bbox, min, max, token) : false;
+        const drawn = bandes.fichier ? await this._renderBandPolygons(part, bbox, min, max, token, cfg) : false;
         if (token !== this._fetchToken) return null;
         if (!drawn) this._renderBands(fetched.list, part, min, max);
       }
@@ -597,22 +597,38 @@ const AMGT4CEM_NappeLayer = {
 
   _bandPolygons: null, // Promise du fichier d'intervalles (polygones Lambert 72), chargé une fois
 
-  _loadBandPolygons(part) {
+  /**
+   * Intervalles précalculés : d'abord la copie de R2 (`/nappe/intervalles.json` de nappe-sync, publique), puis, si elle manque
+   * (pas encore importée, serveur injoignable), le fichier du site (`bandes.fichier`). À défaut, calcul par grille.
+   */
+  _loadBandPolygons(part, cfg) {
     if (!this._bandPolygons) {
-      this._bandPolygons = fetch(part.bandes.fichier)
-        .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-        .then((json) => {
-          for (const f of json.features) f._bb = this._bboxOf(f.geometry);
-          return json.features;
-        })
-        .catch((err) => { console.warn('[AMGT4CEM] Intervalles précalculés indisponibles, calcul par grille :', err); this._bandPolygons = null; return null; });
+      const base = ((cfg && cfg.snapshotUrl) || '').replace(/\/$/, '');
+      const lire = async (url, delaiMs) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), delaiMs);
+        try {
+          const r = await fetch(url, { signal: controller.signal });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return await r.json();
+        } finally { clearTimeout(timer); }
+      };
+      this._bandPolygons = (async () => {
+        let json = null;
+        if (base) {
+          try { json = await lire(`${base}/nappe/intervalles.json`, 30000); } catch (err) { console.warn('[AMGT4CEM] Intervalles : copie R2 indisponible, fichier du site :', err); }
+        }
+        if (!json) json = await lire(part.bandes.fichier, 60000);
+        for (const f of json.features) f._bb = this._bboxOf(f.geometry);
+        return json.features;
+      })().catch((err) => { console.warn('[AMGT4CEM] Intervalles précalculés indisponibles, calcul par grille :', err); this._bandPolygons = null; return null; });
     }
     return this._bandPolygons;
   },
 
   /** Aplats unis : un polygone par zone comprise entre deux isopièzes consécutives, teinte selon l'altitude. */
-  async _renderBandPolygons(part, bbox, min, max, token) {
-    const feats = await this._loadBandPolygons(part);
+  async _renderBandPolygons(part, bbox, min, max, token, cfg) {
+    const feats = await this._loadBandPolygons(part, cfg);
     if (!feats || token !== this._fetchToken) return false;
     const e = part.bandes.equidistance;
     const factor = this._opacityFactor;

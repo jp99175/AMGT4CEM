@@ -9,6 +9,8 @@ l'appareil (cache du navigateur) et ne s'adresse au service régional qu'à déf
 |---|---|---|
 | `GET /nappe/etat.json` | public | état de chaque jeu : empreinte, date de dernière vérification, date de dernier changement, dernière erreur |
 | `GET /nappe/isopieses.json` · `GET /nappe/stations.json` | public | GeoJSON complet du jeu, Lambert 72 |
+| `GET /nappe/intervalles.json` | public | intervalles colorés (polygones calculés à partir des isopièzes), importés une fois |
+| `GET /nappe/importer-intervalles` | secret `SYNC_CODE` | copie UNE FOIS `data/nappe/intervalles.json` du site dans R2 et note dans `etat.json` (clé `intervalles`) l'empreinte des isopièzes du moment ; `&force=1` pour remplacer. Les intervalles sont **à recalculer** quand `etat.parties.isopieses.sha256` ≠ `etat.intervalles.isopiezesSha256` |
 | `GET /nappe/sync` | secret `SYNC_CODE` (en-tête `X-Sync-Code`, ou `?code=…` dans l'adresse) | synchronisation immédiate de tous les jeux |
 
 - **Contrôle de fraîcheur** : le Worker passe toutes les 6 heures (`wrangler.toml`, `crons`). Un jeu n'est réinterrogé que

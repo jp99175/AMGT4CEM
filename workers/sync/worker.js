@@ -7,6 +7,8 @@
  *
  *   GET /nappe/etat.json              état de chaque jeu de données (empreinte, dates, dernière erreur)
  *   GET /nappe/<jeu>.json             GeoJSON complet du jeu (isopieses, stations), Lambert 72
+ *   GET /nappe/importer-intervalles   copie UNE FOIS le fichier d'intervalles du site dans R2 et note l'empreinte des isopièzes (secret SYNC_CODE) ;
+ *                                     `&force=1` pour remplacer une copie existante
  *   GET /nappe/sync                   déclenche une synchronisation immédiate (secret SYNC_CODE : en-tête X-Sync-Code ou ?code=…) ;
  *                                     à lancer une fois après le déploiement, sans attendre le prochain passage
  *
@@ -124,6 +126,37 @@ async function synchroniser(env, { force = false } = {}) {
   return etat;
 }
 
+/**
+ * Import UNIQUE des intervalles colorés (polygones calculés à partir des isopièzes) : le fichier publié avec le site
+ * (`bandes.fichier` de nappe/parametres.json) est copié dans R2 sous `public/nappe/intervalles.json`. On note dans etat.json
+ * l'empreinte des isopièzes AU MOMENT de l'import : tant qu'elle est identique à celle des isopièzes actuelles, les
+ * intervalles sont à jour ; sinon « recalcul nécessaire » (les intervalles ne se recalculent pas ici, à la main).
+ * Ne remplace pas une copie déjà importée, sauf avec `&force=1`.
+ */
+async function importerIntervalles(env, { force = false } = {}) {
+  const site = env.SITE_URL.replace(/\/$/, '');
+  const parametres = await lireReglage(site, 'nappe/parametres.json');
+  const fichier = parametres.isopieses && parametres.isopieses.bandes && parametres.isopieses.bandes.fichier;
+  if (!fichier) throw new Error('nappe/parametres.json : isopieses.bandes.fichier absent');
+  const etatBrut = await env.DEPOTS.get('public/nappe/etat.json');
+  const etat = etatBrut ? await etatBrut.json() : { version: 1, parties: {} };
+  const iso = etat.parties && etat.parties.isopieses;
+  if (!iso || !iso.disponible || !iso.sha256) throw new Error('isopièzes pas encore copiées dans R2 : lancer d\'abord /nappe/sync');
+  if (etat.intervalles && etat.intervalles.disponible && !force) throw new Error('intervalles déjà importés (ajouter &force=1 pour remplacer)');
+  const url = new URL(fichier, `${site}/`).toString();
+  const reponse = await fetch(url, { cf: { cacheTtl: 0 } });
+  if (!reponse.ok) throw new Error(`${url} : HTTP ${reponse.status}`);
+  const buffer = await reponse.arrayBuffer();
+  const debut = new TextDecoder().decode(new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 300)));
+  if (!/"type"\s*:\s*"FeatureCollection"/.test(debut)) throw new Error('fichier d\'intervalles sans FeatureCollection en tête');
+  const sha256 = await hexSha256(buffer);
+  await env.DEPOTS.put('public/nappe/intervalles.json', buffer, { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+  etat.intervalles = { disponible: true, sha256, octets: buffer.byteLength, source: url, importeLe: new Date().toISOString(), isopiezesSha256: iso.sha256 };
+  etat.genereLe = etat.intervalles.importeLe;
+  await env.DEPOTS.put('public/nappe/etat.json', JSON.stringify(etat, null, 1), { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+  return etat;
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(synchroniser(env));
@@ -143,6 +176,17 @@ export default {
         return new Response(JSON.stringify(etat, null, 1), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
       } catch (err) {
         return new Response(String(err && err.message ? err.message : err), { status: 502, headers: cors });
+      }
+    }
+
+    if (url.pathname === '/nappe/importer-intervalles') {
+      const code = request.headers.get('X-Sync-Code') || url.searchParams.get('code');
+      if (!env.SYNC_CODE || code !== env.SYNC_CODE) return new Response('Code de synchronisation refusé', { status: 403, headers: cors });
+      try {
+        const etat = await importerIntervalles(env, { force: url.searchParams.get('force') === '1' });
+        return new Response(JSON.stringify(etat, null, 1), { headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
+      } catch (err) {
+        return new Response(String(err && err.message ? err.message : err), { status: 409, headers: cors });
       }
     }
 
