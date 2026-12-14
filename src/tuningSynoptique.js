@@ -12,7 +12,7 @@
  *  - Toucher un arrêt (tram, ou terminus sans polygone) : les arrêts réels de même nom (couche stib_stops) sont proposés ; on
  *    coche ceux qui correspondent, puis « Valider ». Un arrêt dont le nom et la ligne ne donnent qu'un seul emplacement est
  *    proposé automatiquement (état « proposé ») ; plusieurs emplacements distants = « à choisir ».
- *  - « Contrôles » : résumé, arrêts à choisir, tunnels de la Région qui n'apparaissent pas dans le synoptique.
+ *  - « Contrôles » : résumé, arrêts à choisir, polygones DITP-DIOV (stations, tunnels, dépôts, ouvrages) qui n'apparaissent pas dans le synoptique.
  *  - « Hors ligne » : choix des zones à garder pour le fond de plan hors ligne, uniquement en touchant le synoptique. L'étiquette
  *    d'une ligne la prend entière. Pour une portion, on touche l'arrêt de début (les lignes qui y passent sont présélectionnées,
  *    les autres sont grisées dans le synoptique et leurs contours apparaissent en trait léger sur la carte), puis l'arrêt de fin,
@@ -27,8 +27,10 @@
  *  - Arrêts réels (stib_stops, hors bus) et tracés (stib_lines, hors bus) : Région d'abord (WFS MobiGIS, Lambert 72), puis copie
  *    de secours du dépôt (config/secours/) si la Région refuse (CORS), ne répond pas ou renvoie un contenu inutilisable.
  *    Même principe que src/ditpDiovPublicLayer.js. Pas de copie de secours des tracés tant qu'aucun export n'a été déposé.
- *  - Polygones stations et tunnels : copie de la Région (config/secours/region-metro.json) reliée aux identifiants P… par
- *    data/ditp-diov/polygones.json (ogc_fid).
+ *  - Polygones DITP-DIOV (stations, tunnels, dépôts, ouvrages) : contours du shapefile (data/shapefile/polygones) et noms/genres
+ *    (data/ditp-diov/polygones.json), lus par src/stockage.js comme la carte : R2 pour un compte connecté, sinon la copie du dépôt
+ *    (en retard sur R2). Chaque polygone est reconnu par son identifiant P… (décision du 14/12/2026 : le calage se fait sur DITP-DIOV,
+ *    plus sur la copie de la Région config/secours/region-metro.json, retirée).
  *  - Liens validés : config/synoptique/liens.json (dépôt seul). L'outil garde un brouillon sur l'appareil ; « Télécharger les
  *    liens » donne le fichier à déposer dans le dépôt.
  *
@@ -43,8 +45,8 @@ const AMGT4CEM_ScreenshotTool = { invalidateBackground() {} };
 
 const SVG_URL = './data/synoptique/synoptique-reseau-v19.svg';
 const LIENS_URL = './config/synoptique/liens.json';
-const POLYGONES_URL = './data/ditp-diov/polygones.json';
-const REGION_URL = './config/secours/region-metro.json';
+const POLYGONES_URL = './data/ditp-diov/polygones.json'; // noms et genres DITP-DIOV (R2 si connecté)
+const CONTOURS_URL = './data/shapefile/polygones'; // contours DITP-DIOV, sans extension (R2 si connecté)
 const ARRETS_SECOURS = './config/secours/stib-arrets-tram-metro.json';
 const LIGNES_SECOURS = './config/secours/stib-lignes-tram-metro.json';
 const CLE_BROUILLON = 'amgt4cem.tuning-synoptique.v1';
@@ -75,8 +77,9 @@ const S = {
   recs: new Map(), // id d'élément du synoptique -> fiche
   lignes: [], // numéros de lignes dessinées
   couleur: {}, // ligne -> couleur du synoptique
-  pol: {}, // P… -> { genre, nom, ogc }
-  region: new Map(), // ogc_fid -> polygone de la Région
+  pol: {}, // P… -> { genre, nom }
+  contours: new Map(), // P… -> contour DITP-DIOV (entité du shapefile : geometry Polygon, Lambert 72)
+  sourceDonnees: 'depot', // 'r2', 'copie' (gardée sur l'appareil), 'muet' (R2 attendu mais absent ou muet) ou 'depot' : d'où viennent les contours et les noms (src/stockage.js)
   arrets: [], // arrêts réels
   lignesReelles: null, // promesse { features, source, erreur }
   liens: { arrets: {}, tunnels_hors_schema: {} },
@@ -459,7 +462,7 @@ function polygonesDe(ps, couleur, fin) {
   let manque = 0;
   for (const p of ps) {
     const info = S.pol[p];
-    const f = info && S.region.get(info.ogc);
+    const f = info && S.contours.get(p);
     if (!f) { manque += 1; continue; }
     const tunnel = info.genre === 'tunnel';
     const lay = L.polygon(anneaux(f), fin ? { color: couleur, weight: 1, fillColor: couleur, fillOpacity: 0.06 } : { color: couleur, weight: tunnel ? 2 : 3, fillColor: couleur, fillOpacity: tunnel ? 0.35 : 0.55 });
@@ -530,7 +533,7 @@ async function selectionnerLigne(n) {
   const carte = h('div', { class: 'tun-d-ligne', text: 'Tracé réel : chargement…' });
   S.dom.detail.append(
     h('p', { class: 'tun-d-titre' }, 'Ligne ', badges([n])),
-    h('div', { class: 'tun-d-ligne', text: `${nStations} stations et ${nTroncons} tronçons liés dans le synoptique${manque ? ` (${manque} polygone(s) absent(s) de la copie de la Région)` : ''}.` }),
+    h('div', { class: 'tun-d-ligne', text: `${nStations} stations et ${nTroncons} tronçons liés dans le synoptique${manque ? ` (${manque} polygone(s) sans contour DITP-DIOV)` : ''}.` }),
     h('div', { class: 'tun-d-ligne', text: nArrets ? `${nArrets} arrêts à relier : ${stats.valide} validés, ${stats.auto} proposés, ${stats.ambigu} à choisir, ${stats.a_revoir} à revoir, ${stats.sans + stats.aucun} sans correspondance.` : 'Pas d\'arrêt de tram à relier sur cette ligne.' }),
     carte,
   );
@@ -571,7 +574,7 @@ function selectionnerPolygones(rec) {
   S.dom.detail.append(
     h('p', { class: 'tun-d-titre', text: rec.nom }),
     lignes,
-    h('div', { class: 'tun-d-ligne', text: `Polygone(s) de la Région déjà liés : ${rec.ps.map((p) => `${p} (${(S.pol[p] && S.pol[p].nom) || 'inconnu'})`).join(' ; ')}.${manque ? ` ${manque} absent(s) de la copie de la Région.` : ''}` }),
+    h('div', { class: 'tun-d-ligne', text: `Polygone(s) DITP-DIOV déjà liés : ${rec.ps.map((p) => `${p} (${(S.pol[p] && S.pol[p].nom) || 'inconnu'})`).join(' ; ')}.${manque ? ` ${manque} sans contour DITP-DIOV.` : ''}` }),
     h('div', { class: 'tun-d-ligne', text: 'Ces liens sont déjà dans le dessin (attribut data-p) : rien à valider ici, seulement à contrôler sur la carte.' }),
   );
   if (rec.kind === 'troncon') S.pz.recadrer(boite(rec.el), 2.2);
@@ -901,8 +904,7 @@ function majHLSynop() {
 
 function segmentsDe(p) {
   if (S.hl.segsP.has(p)) return S.hl.segsP.get(p);
-  const info = S.pol[p];
-  const f = info && S.region.get(info.ogc);
+  const f = S.contours.get(p);
   const segs = [];
   if (f) {
     const rings = f.geometry.type === 'Polygon' ? f.geometry.coordinates : [].concat(...f.geometry.coordinates);
@@ -949,7 +951,7 @@ function rendreResultatHL(_, enCours) {
     H.dom.res.append(h('div', { class: 'tun-d-ligne', text: `Niveau ${e.z} (${AMGT4CEM_LambertGrid.resolution(e.z).toFixed(2)} m/px, marge ${fmtN(e.marge)} m) : ${fmtN(e.liste.length)} tuiles, environ ${fmtMo(e.liste.length * HL_KO_PAR_TUILE[e.z])}` }));
   }
   H.dom.res.append(h('p', { class: 'tun-d-titre', style: 'margin-top:4px', text: `Total : ${fmtN(total)} tuiles, environ ${fmtMo(ko)} (${r.nbPoly} polygones)` }));
-  if (r.manque) H.dom.res.append(h('div', { class: 'tun-d-ligne', style: 'color:#9b1c1c', text: `${r.manque} polygone(s) absent(s) de la copie de la Région : non comptés.` }));
+  if (r.manque) H.dom.res.append(h('div', { class: 'tun-d-ligne', style: 'color:#9b1c1c', text: `${r.manque} polygone(s) sans contour DITP-DIOV : non comptés.` }));
   H.dom.res.append(h('div', { class: 'tun-d-ligne tun-petit', text: 'Poids moyen estimé (12 ko par tuile, pas encore mesuré sur la grille Lambert). Rien n\'est téléchargé.' }));
   dessinerCarreauxHL();
 }
@@ -1013,7 +1015,7 @@ function clicLigneHL(n) {
 
 function boundsDe(ps) {
   const b = L.latLngBounds([]);
-  for (const p of ps) { const info = S.pol[p]; const f = info && S.region.get(info.ogc); if (f) b.extend(L.latLngBounds(anneaux(f).flat())); }
+  for (const p of ps) { const f = S.contours.get(p); if (f) b.extend(L.latLngBounds(anneaux(f).flat())); }
   return b;
 }
 
@@ -1062,14 +1064,12 @@ function surToucherHL(cible) {
   if (rec) clicStationHL(rec);
 }
 
-/** Contours de tout le réseau en gris fin sous la sélection (pointillés : contours de la Région absents du synoptique). */
+/** Contours de tout le réseau en gris fin sous la sélection (pointillés : contours DITP-DIOV absents du synoptique). */
 function dessinerResteCarte() {
   S.g.reste.clearLayers();
   if (!S.hl.actif) return;
   const absents = new Set(polygonesNonUtilises().map((x) => x.p));
-  for (const [p, info] of Object.entries(S.pol)) {
-    const f = S.region.get(info.ogc);
-    if (!f) continue;
+  for (const [p, f] of S.contours) {
     L.polygon(anneaux(f), { color: '#8a94a0', weight: 1, dashArray: absents.has(p) ? '4 3' : null, fillColor: '#8a94a0', fillOpacity: 0.05, interactive: false }).addTo(S.g.reste);
   }
 }
@@ -1202,8 +1202,8 @@ function afficherControles() {
     }
   }
   const libres = polygonesNonUtilises();
-  d.append(h('p', { class: 'tun-d-titre', style: 'margin-top:8px', text: `Polygones de la Région absents du synoptique : ${libres.length} sur ${Object.keys(S.pol).length}` }));
-  d.append(h('div', { class: 'tun-d-ligne', text: 'Tunnels hors du schéma (prolongements, raccords) : touche le nom pour le voir sur la carte, puis choisis.' }));
+  d.append(h('p', { class: 'tun-d-titre', style: 'margin-top:8px', text: `Polygones DITP-DIOV absents du synoptique : ${libres.length} sur ${Object.keys(S.pol).length}` }));
+  d.append(h('div', { class: 'tun-d-ligne', text: 'Polygones hors du schéma (tunnels, dépôts, ouvrages) : touche le nom pour le voir sur la carte, puis choisis.' }));
   for (const t of libres) {
     const sel = h('select', { class: 'tun-select' },
       h('option', { value: '', text: 'À traiter' }),
@@ -1276,21 +1276,44 @@ function initCarte() {
   new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('tun-carte-zone'));
 }
 
+/**
+ * Noms, genres et contours DITP-DIOV, lus comme la carte (src/stockage.js) : R2 pour un compte connecté, sinon la copie du dépôt.
+ * La source (R2 ou dépôt) est relue d'abord : sur un appareil neuf, la dernière valeur connue n'existe pas encore.
+ */
+async function lireDitpDiov() {
+  const St = window.AMGT4CEM_Stockage;
+  if (St) { try { await St.actualiser(); } catch (err) { /* serveur muet : dernière source connue */ } }
+  // D'où viennent vraiment les données, d'après la réponse des attributs (le shapefile suit la même source) :
+  // 'r2' (lu dans R2), 'copie' (R2 muet, copie gardée sur l'appareil), 'muet' (R2 attendu mais absent ou muet : dépôt), 'depot' (source dépôt).
+  let source = 'depot';
+  async function lireAttributs() {
+    if (!St) return lireJson(POLYGONES_URL, 15000);
+    const r = await St.fetch(`${POLYGONES_URL}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`Lecture impossible (${POLYGONES_URL}, HTTP ${r.status}).`);
+    if (r.depuisR2) source = r.copieDu ? 'copie' : 'r2';
+    else if (St.source() === 'r2') source = 'muet';
+    return r.json();
+  }
+  const [attributs, shp] = await Promise.all([lireAttributs(), AMGT4CEM_ShpLoader.load(CONTOURS_URL)]);
+  return { attributs, shp, source };
+}
+
 async function demarrer() {
   construireEntete();
   try { await AMGT4CEM_Services.load(); } catch (err) { /* repli : réglages par défaut */ }
   initCarte();
   const zone = document.getElementById('tun-synop-zone');
   try {
-    const [svgTxt, pol, region, depot, arrets] = await Promise.all([
+    const [svgTxt, ditp, depot, arrets] = await Promise.all([
       fetch(SVG_URL, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(`synoptique : HTTP ${r.status}`); return r.text(); }),
-      lireJson(POLYGONES_URL, 15000),
-      lireJson(REGION_URL, 20000),
+      lireDitpDiov(),
       lireJson(LIENS_URL, 10000).catch(() => ({ arrets: {}, tunnels_hors_schema: {} })),
       lireCouche('stib_stops', "mode<>'Bus'", ARRETS_SECOURS),
     ]);
-    for (const [p, v] of Object.entries(pol.entites || {})) S.pol[p] = { genre: v.genre, nom: v.name_fr || v.name_nl || p, ogc: v.ids_externes && v.ids_externes.ogc_fid };
-    for (const f of region.features || []) S.region.set(f.properties.ogc_fid, f);
+    for (const [p, v] of Object.entries(ditp.attributs.entites || {})) S.pol[p] = { genre: v.genre, nom: v.name_fr || v.name_nl || p };
+    // Le shapefile porte aussi les planches des plans du patrimoine : seuls les contours des polygones DITP-DIOV sont gardés.
+    for (const f of ditp.shp.features || []) { const p = f.properties && f.properties.id; if (p && f.geometry && S.pol[p]) S.contours.set(p, f); }
+    S.sourceDonnees = ditp.source;
     S.arrets = arrets.features;
     S.liens = normaliserLiens(depot);
     S.base = JSON.stringify(normaliserLiens(depot));
@@ -1304,11 +1327,17 @@ async function demarrer() {
     majBagues();
     majPuces();
     majMessageBrouillon();
-    const bounds = L.latLngBounds([...S.region.values()].map((f) => anneaux(f)).flat(2));
+    const bounds = L.latLngBounds([...S.contours.values()].map((f) => anneaux(f)).flat(2));
     recadrerCarte(bounds);
     const brouillonTxt = brouillonDifferent() ? ' Brouillon local différent du dépôt : télécharge les liens pour le conserver.' : '';
-    if (arrets.erreur) majMessage(`Arrêts réels indisponibles : ${arrets.erreur}.${brouillonTxt}`, true);
-    else majMessage(`${S.arrets.length} arrêts réels lus (source : ${arrets.source}). Choisis une ligne, ou touche un arrêt du synoptique.${brouillonTxt}`);
+    const contoursTxt = {
+      r2: `${S.contours.size} contours DITP-DIOV lus dans R2`,
+      copie: `${S.contours.size} contours DITP-DIOV : R2 ne répond pas, copie gardée sur cet appareil`,
+      muet: `${S.contours.size} contours DITP-DIOV : R2 ne répond pas ou n'a pas le fichier, copie du dépôt (peut-être en retard)`,
+      depot: `${S.contours.size} contours DITP-DIOV : copie du dépôt, peut-être en retard sur R2 (non connecté, ou source R2 inactive)`,
+    }[S.sourceDonnees];
+    if (arrets.erreur) majMessage(`Arrêts réels indisponibles : ${arrets.erreur}. ${contoursTxt}.${brouillonTxt}`, true);
+    else majMessage(`${S.arrets.length} arrêts réels lus (source : ${arrets.source}) ; ${contoursTxt}. Choisis une ligne, ou touche un arrêt du synoptique.${brouillonTxt}`);
   } catch (err) {
     majMessage(`Chargement impossible : ${err.message || err}`, true);
   }

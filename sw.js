@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261214-1646'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261214-1659'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -36,7 +36,6 @@ const FICHIERS = [
   './config/plans-patrimoine/catalogue.js',
   './config/plans-patrimoine/selection-par-defaut.json',
   './config/plans-patrimoine/vocabulaires.json',
-  './config/secours/region-metro.json',
   './config/secours/stib-arrets-tram-metro.json',
   './config/synoptique/liens.json',
   './config/urbis-topo/catalogue.js',

@@ -35,12 +35,11 @@ const AMGT4CEM_CONFIG = {
     lignesJson: ['./data/ditp-diov/lignes.json'],
     vocabulairesJson: ['./config/ditp-diov/vocabulaires.json', './config/plans-patrimoine/vocabulaires.json'],
   },
-  // Couche DITP-DIOV PUBLIQUE (personne non connectée, src/ditpDiovPublicLayer.js) : Région d'abord (adresse et couche dans
-  // config/fonds-de-plan/services.json, clé `metro`, renseignées par src/services.js), copie de secours du dépôt
-  // ensuite (export d'origine de la même couche) si la Région refuse, ne répond pas ou renvoie un contenu inutilisable.
+  // Couche DITP-DIOV PUBLIQUE (personne non connectée, src/ditpDiovPublicLayer.js) : service de la Région seul (adresse et
+  // couche dans config/fonds-de-plan/services.json, clé `metro`, renseignées par src/services.js). Pas de copie de secours
+  // (retirée le 14/12/2026) : si la Région refuse, ne répond pas ou renvoie un contenu inutilisable, la carte l'écrit.
   ditpDiovPublic: {
-    secoursUrl: './config/secours/region-metro.json',
-    delaiMs: 8000, // attente maximale de chaque lecture avant de passer à la suivante
+    delaiMs: 8000, // attente maximale de la lecture
   },
   // LEGACY : repères de transition entre tronçons (triangles + codes D0, D1, G1a...), sans identifiant ;
   // à rattacher à lignes.shp quand il existera (voir ditpDiovLayer.js et le README).
@@ -329,12 +328,13 @@ AMGT4CEM_CONFIG.pages = (function (apps) {
     signal: avecNav(apps.signal),
     // Page jetable (adresse à connaître, absente de la barre de navigation) : calage du synoptique du réseau sur le fond de plan
     // (lignes, arrêts, stations, tunnels). Les liens validés sont téléchargés puis déposés dans config/synoptique/liens.json.
+    // Contours et noms DITP-DIOV lus comme la carte (src/stockage.js : R2 pour un compte connecté, sinon copie du dépôt).
     'tuning-synoptique': {
       title: 'AMGT4CEM – Calage du synoptique',
       template: 'amgt-tpl-tuning-synoptique',
       nav: false,
       styles: ['./src/tuningSynoptique.css'],
-      scripts: ['./vendor/leaflet/leaflet.js', './vendor/proj4/proj4.js', './vendor/proj4leaflet/proj4leaflet.js', './src/buildInfo.js', './src/services.js', './src/crs.js', './src/lambertGrid.js', './src/horsLigne/magasin.js', './src/basemap.js', './src/buildInfoControl.js', './src/tuilesLambert.js', './src/tuningSynoptique.js'],
+      scripts: ['./vendor/leaflet/leaflet.js', './vendor/proj4/proj4.js', './vendor/proj4leaflet/proj4leaflet.js', './src/buildInfo.js', './src/services.js', './src/auth/auth.js', './src/stockage.js', './src/shpLoader.js', './src/crs.js', './src/lambertGrid.js', './src/horsLigne/magasin.js', './src/basemap.js', './src/buildInfoControl.js', './src/tuilesLambert.js', './src/tuningSynoptique.js'],
     },
     reglages: {
       title: 'AMGT4CEM – Réglages',

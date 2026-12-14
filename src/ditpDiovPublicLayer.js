@@ -5,10 +5,10 @@
  * L'adresse et le nom de la couche sont dans config/fonds-de-plan/services.json (clé `metro`), lus par
  * src/services.js dans AMGT4CEM_CONFIG.ditpDiovPublic.
  *
- * « Région d'abord, copie de secours ensuite » : le navigateur interroge d'abord la Région ; si elle refuse (CORS),
- * ne répond pas dans le délai ou renvoie un contenu inutilisable, la copie de secours du dépôt
- * (config/secours/region-metro.json, export d'origine de la même couche) est lue à la place. La carte s'affiche dans les
- * deux cas ; la source utilisée est écrite dans la console (« [AMGT4CEM] Couche DITP-DIOV publique : ... »).
+ * Service de la Région seul, sans copie de secours (décision du 14/12/2026 : pas de couche Métro hors ligne pour les personnes
+ * non connectées, et la copie config/secours/region-metro.json est retirée). Si la Région refuse (CORS), ne répond pas dans
+ * le délai ou renvoie un contenu inutilisable, le chargement échoue et l'application l'écrit (« Chargement des données
+ * impossible : Couche Métro public indisponible : ... ») ; la source est aussi écrite dans la console.
  *
  * Seuls les attributs de la Région sont disponibles (name_fr, name_nl, type MS station / MT tunnel). Les contours
  * sont ceux de la Région (géoréférencement imparfait connu) : la couche corrigée (shapefile + référentiel) reste
@@ -21,8 +21,8 @@ const AMGT4CEM_DitpDiovPublicLayer = {
   _GENRE_BY_TYPE: { MS: 'station', MT: 'tunnel' },
 
   /**
-   * Lit les polygones (Région, sinon copie de secours) et construit les couches Stations et Tunnels, ajoutées à la carte.
-   * Rejette seulement si la Région ET la copie de secours sont inutilisables.
+   * Lit les polygones de la Région et construit les couches Stations et Tunnels, ajoutées à la carte.
+   * Rejette si la Région est inutilisable (refus, délai dépassé, contenu vide).
    * @param {L.Map} map
    * @returns {Promise<{layersByType: Object.<string, L.LayerGroup>, bounds: L.LatLngBounds, searchIndex: object[], source: string}>}
    */
@@ -35,20 +35,16 @@ const AMGT4CEM_DitpDiovPublicLayer = {
 
   async _readFeatures() {
     const cfg = AMGT4CEM_CONFIG.ditpDiovPublic || {};
-    let reason = 'adresse non configurée (config/fonds-de-plan/services.json, clé « metro »)';
-    if (cfg.wfsUrl && cfg.couche) {
-      try {
-        const features = await this._fetchFeatures(this._regionUrl(cfg), cfg.delaiMs);
-        console.info(`[AMGT4CEM] Couche DITP-DIOV publique : source Région (WFS), ${features.length} objets.`);
-        return { features, source: 'region' };
-      } catch (err) {
-        // TypeError = refus du navigateur (CORS) ou réseau coupé : le navigateur ne distingue pas les deux.
-        reason = err instanceof TypeError ? 'Région refusée ou injoignable (CORS ou réseau)' : String(err.message || err);
-      }
+    if (!(cfg.wfsUrl && cfg.couche)) throw new Error('Couche Métro public indisponible : adresse non configurée (config/fonds-de-plan/services.json, clé « metro »).');
+    try {
+      const features = await this._fetchFeatures(this._regionUrl(cfg), cfg.delaiMs);
+      console.info(`[AMGT4CEM] Couche DITP-DIOV publique : source Région (WFS), ${features.length} objets.`);
+      return { features, source: 'region' };
+    } catch (err) {
+      // TypeError = refus du navigateur (CORS) ou réseau coupé : le navigateur ne distingue pas les deux.
+      const raison = err instanceof TypeError ? 'service de la Région refusé ou injoignable (CORS ou réseau)' : String(err.message || err);
+      throw new Error(`Couche Métro public indisponible : ${raison}`);
     }
-    const features = await this._fetchFeatures(cfg.secoursUrl, cfg.delaiMs);
-    console.info(`[AMGT4CEM] Couche DITP-DIOV publique : source copie de secours du dépôt, ${features.length} objets (${reason}).`);
-    return { features, source: 'secours' };
   },
 
   _regionUrl({ wfsUrl, couche }) {
