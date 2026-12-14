@@ -296,12 +296,14 @@ const AMGT4CEM_LieuxTool = {
   /** Modification d'un contour : outil actif de la barre (pointeur, déplacer la forme, tourner la forme). */
   _editerMode(m, muet) {
     const t0 = this._trace;
+    const avant = this._editMode;
     if (t0 && !t0.bloc) { // repères de la rotation : la forme telle qu'elle était à l'entrée dans « Tourner », laissée en place
       if (m === 'tourner' && this._editMode !== 'tourner') t0.ref = t0.pts.map((q) => L.latLng(q.lat, q.lng));
       if (m !== 'tourner') t0.ref = null;
     }
     this._editMode = m;
     this._etapesRaz();
+    if (t0 && t0.bloc) this._blocTournerMaj(m, avant);
     if (this._panel) for (const b of this._panel.querySelectorAll('[data-a="t-mode"]')) b.classList.toggle('amgt-lieux-actif', b.dataset.e === m);
     if (this._trace && this._trace.sommets) this._traceSommets();
     if (muet) return;
@@ -309,7 +311,7 @@ const AMGT4CEM_LieuxTool = {
       null: 'Modifier : choisir dans la barre « Sélectionner un point » (voir et déplacer les points), « Déplacer la forme » ou « Tourner la forme ».',
       point: 'Pointeur : toucher un point pour le prendre, le glisser pour le déplacer ; « + » entre deux points pour en ajouter un.',
       deplacer: 'Déplacer la forme : glisser un doigt n\'importe où sur la carte.',
-      tourner: 'Tourner la forme : les points de départ restent en place comme repères. Glisser un doigt pour la faire tourner autour du pivot orange. Pour déplacer le pivot, le toucher : un réticule apparaît, puis glisser n\'importe où (aimant), et « Poser le pivot ». « Départ » puis « Cible » : tourner d\'un point à un autre.',
+      tourner: this._bloc ? 'Tourner le bloc : le pivot orange est le point du bloc le plus proche du centre de l\'écran (il suit la carte tant que vous ne l\'avez pas posé). Pointillés gris : position de départ. Glisser un doigt pour tourner ; toucher le pivot pour le déplacer ; « Départ » puis « Cible » : tourner d\'un point à un autre.' : 'Tourner la forme : les points de départ restent en place comme repères. Glisser un doigt pour la faire tourner autour du pivot orange. Pour déplacer le pivot, le toucher : un réticule apparaît, puis glisser n\'importe où (aimant), et « Poser le pivot ». « Départ » puis « Cible » : tourner d\'un point à un autre.',
     }[m]);
   },
 
@@ -390,8 +392,9 @@ const AMGT4CEM_LieuxTool = {
     if (!t) return;
     t.pivot = null;
     this._etapesRaz();
+    if (t.bloc) this._blocPivotMaj();
     this._traceSommets();
-    this._etat('Pivot remis en automatique (point sélectionné, sinon centre de la forme).');
+    this._etat(t.bloc ? 'Pivot remis en automatique (point du bloc le plus proche du centre de l\'écran).' : 'Pivot remis en automatique (point sélectionné, sinon centre de la forme).');
   },
 
   /** « Départ » : fige le pivot, puis un réticule bleu (au point sélectionné, sinon au sommet le plus éloigné du pivot) à déplacer. */
@@ -450,6 +453,7 @@ const AMGT4CEM_LieuxTool = {
     const t = this._trace;
     if (!t || !t.pts.length) return null;
     if (t.pivot) return t.pivot; // pivot placé à la main : il reste jusqu'à « Terminer » ou jusqu'au bouton « Pivot auto »
+    if (t.bloc && t.bloc.pivotAuto) return t.bloc.pivotAuto; // bloc de rail : le point du bloc le plus proche du centre de l'écran (voir _blocPivotMaj)
     const L = t.pts.map((q) => this._lamb(q));
     if (t.sel !== null && t.sel !== undefined && L[t.sel]) return L[t.sel];
     const xs = L.map((q) => q[0]); const ys = L.map((q) => q[1]);
@@ -1053,6 +1057,7 @@ const AMGT4CEM_LieuxTool = {
       if (poignees) mk(q, `amgt-lieux-poignee${t.sel === k ? ' amgt-lieux-poignee--sel' : ''}`, 16);
       else if (!edition) mk(q, 'amgt-lieux-pt', 7);
     });
+    if (edition && this._editMode === 'tourner' && t.bloc && t.bloc.fantome) for (const ll of t.bloc.fantome) t.sommets.addLayer(L.polyline(ll, { pane: 'amgtLieuxPane', interactive: false, color: '#878787', weight: 1.4, dashArray: '2 4', opacity: 0.9 })); // position de départ du bloc (une ligne par voie)
     if (edition && this._editMode === 'tourner' && t.ref) t.ref.forEach((q, k) => mk(q, `amgt-lieux-poignee amgt-lieux-poignee--ref${t.sel === k ? ' amgt-lieux-poignee--sel' : ''}`, 16)); // repères : la forme de départ
     if (poignees) for (const m of this._milieux()) if (!(this._g && this._g.insere === m.k)) mk(m.ll, 'amgt-lieux-mid', 12);
     if (edition && this._editMode === 'tourner') { const pv = this._pivot(); if (pv) mk(AMGT4CEM_CRS.lambertToLatLng(pv), t.pivotActif ? 'amgt-lieux-pivot amgt-lieux-pivot--actif' : 'amgt-lieux-pivot', t.pivotActif ? 34 : 26); }
@@ -1677,6 +1682,7 @@ const AMGT4CEM_LieuxTool = {
     this._syncDrag();
     this._editerMode('deplacer', true);
     this._blocsRefMaj();
+    if (!this._blocFin) { this._blocFin = () => this._blocMoveend(); this._map.on('moveend', this._blocFin); }
     this._etat(`${b.nom} : glisser un doigt pour déplacer le bloc, ou « Tourner la forme » (pivot, Départ / Cible). ↶ annule. En gris : les autres blocs.`);
     if (nL) this._cadrer(L.latLngBounds(pts.slice(0, nL)));
   },
@@ -1698,12 +1704,52 @@ const AMGT4CEM_LieuxTool = {
   _blocQuitter() {
     if (!this._bloc) return;
     this._bloc = null;
+    if (this._blocFin && this._map) { this._map.off('moveend', this._blocFin); this._blocFin = null; }
     if (this._blocRef && this._map) { this._map.removeLayer(this._blocRef); this._blocRef = null; }
     if (this._panel) {
       this._panel.classList.remove('amgt-lieux--bloc');
       const val = this._panel.querySelector('[data-a="t-valider"]');
       if (val) { val.textContent = '✓ Terminer'; val.title = 'Terminer la modification'; }
     }
+  },
+
+  /**
+   * Pivot automatique d'un bloc : le sommet de ligne le plus proche du centre de la partie visible de la carte (au-dessus du
+   * panneau). Un bloc fait plusieurs km : un pivot placé au milieu du bloc serait hors de l'écran au zoom de travail.
+   */
+  _blocPivotMaj() {
+    const t = this._trace;
+    if (!t || !t.bloc || !this._map) return;
+    const taille = this._map.getSize();
+    let bas = 0;
+    if (this._panel) { const r = this._panel.getBoundingClientRect(); const c = this._map.getContainer().getBoundingClientRect(); bas = Math.max(0, Math.min(taille.y - 120, Math.round(c.bottom - r.top))); }
+    const c = this._lamb(this._map.containerPointToLatLng(L.point(taille.x / 2, (taille.y - bas) / 2)));
+    let best = null; let dmin = Infinity;
+    for (let k = 0; k < t.bloc.nL; k++) {
+      const q = this._lamb(t.pts[k]);
+      const d = (q[0] - c[0]) * (q[0] - c[0]) + (q[1] - c[1]) * (q[1] - c[1]);
+      if (d < dmin) { dmin = d; best = q; }
+    }
+    t.bloc.pivotAuto = best;
+  },
+
+  /** À l'entrée dans / la sortie de « Tourner » : pivot automatique et position de départ (pointillés) d'un bloc. */
+  _blocTournerMaj(m, avant) {
+    const t = this._trace;
+    if (m !== 'tourner') { t.bloc.fantome = null; return; }
+    this._blocPivotMaj();
+    if (avant === 'tourner' && t.bloc.fantome) return; // déjà dans « Tourner » : la position de départ reste celle de l'entrée
+    const out = []; let k = 0;
+    for (const c of t.bloc.coupes) { if (c.couche === 'rail') out.push(t.pts.slice(k, k + c.n).map((q) => L.latLng(q.lat, q.lng))); k += c.n; }
+    t.bloc.fantome = out;
+  },
+
+  /** Après un déplacement de la carte : le pivot automatique suit l'écran, sauf pivot posé à la main, départ posé ou geste en cours. */
+  _blocMoveend() {
+    const t = this._trace;
+    if (!t || !t.bloc || this._editMode !== 'tourner' || this._g || t.pivot || t.depart) return;
+    this._blocPivotMaj();
+    this._traceSommets();
   },
 
   /** Rotation nette (degrés, sens antihoraire, de -180 à 180) du bloc depuis son ouverture, mesurée sur deux sommets. */
