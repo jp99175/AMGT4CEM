@@ -114,6 +114,22 @@ export class Compteur {
       return Response.json({ etat: e, effaces: aEffacer.length });
     }
 
+    // Reprise après un remontage sur un nouveau serveur : le compteur repart de la copie lisible (R2) et des données
+    // retrouvées. Un compteur ne recule JAMAIS : chaque valeur devient le plus grand de l'actuelle et de la demandée.
+    if (action === 'reamorcer') {
+      const d = demande.etat || {};
+      for (const [p, v] of Object.entries(d.identifiants || {})) if (PREFIXES[p] && Number.isInteger(v) && v > e.identifiants[p]) e.identifiants[p] = v;
+      for (const [flux, annees] of Object.entries(d.references || {})) {
+        const serie = (e.references[flux] = e.references[flux] || {});
+        for (const [a, n] of Object.entries(annees || {})) if (Number.isInteger(n) && n > (serie[a] || 0)) serie[a] = n;
+      }
+      if (Number.isInteger(d.epoque) && d.epoque > e.epoque) e.epoque = d.epoque;
+      e.date = new Date().toISOString();
+      e.reamorceLe = e.date;
+      await this.state.storage.put({ etat: e });
+      return Response.json({ etat: e });
+    }
+
     if (action === 'reference') {
       const { id, annee } = demande;
       const flux = demande.flux || 'commun';
@@ -157,6 +173,82 @@ async function compteur(env, demande) {
     } catch (err) { console.error('copie compteurs', err); }
   }
   return out;
+}
+
+/**
+ * Valeurs de départ d'un compteur remonté sur un nouveau serveur : la plus grande de trois sources. Rien n'est écrit ici.
+ *  1. la copie lisible (prive/referentiels/compteurs.json) ;
+ *  2. les références AAAA-NNNN déjà rangées dans l'index des entrées (entrées supprimées comprises) ;
+ *  3. les identifiants P déjà présents dans les attributs (prive/attributs/*.json, hors archives).
+ */
+async function calculerReamorcage(env) {
+  const cible = { identifiants: {}, references: { commun: {} }, epoque: 0 };
+  const sources = { copie: false, entrees: 0, attributs: 0 };
+  const entier = (v) => Number.isInteger(v) && v > 0;
+  const monter = (obj, cle, v) => { if (entier(v) && v > (obj[cle] || 0)) obj[cle] = v; };
+
+  const copie = await env.DEPOTS.get(COMPTEURS_KEY);
+  if (copie) {
+    try {
+      const c = await copie.json();
+      sources.copie = true;
+      for (const [p, v] of Object.entries(c.identifiants || {})) if (PREFIXES[p]) monter(cible.identifiants, p, v);
+      for (const [flux, annees] of Object.entries(c.references || {})) {
+        cible.references[flux] = cible.references[flux] || {};
+        for (const [a, n] of Object.entries(annees || {})) monter(cible.references[flux], a, n);
+      }
+      if (Number.isInteger(c.epoque)) cible.epoque = c.epoque;
+    } catch (err) { console.error('copie compteurs illisible', err); }
+  }
+
+  const indexObj = await env.DEPOTS.get(INDEX_KEY);
+  if (indexObj) {
+    try {
+      for (const e of (await indexObj.json()).signalements || []) {
+        const m = /^(\d{4})-(\d+)$/.exec(String(e.reference || ''));
+        if (m) { monter(cible.references.commun, m[1], Number(m[2]) + 1); sources.entrees += 1; }
+      }
+    } catch (err) { console.error('index des entrées illisible', err); }
+  }
+
+  let curseur;
+  do {
+    const page = await env.DEPOTS.list({ prefix: 'prive/attributs/', cursor: curseur, limit: 1000 });
+    for (const o of page.objects) {
+      if (o.key.startsWith('prive/attributs/archive/') || !o.key.endsWith('.json')) continue;
+      try {
+        const obj = await env.DEPOTS.get(o.key);
+        const entites = (await obj.json()).entites || {};
+        for (const id of Object.keys(entites)) {
+          const m = /^([PLG])(\d+)$/.exec(id);
+          if (m && PREFIXES[m[1]]) { monter(cible.identifiants, m[1], Number(m[2]) + 1); sources.attributs += 1; }
+        }
+      } catch (err) { console.error('attributs illisibles', o.key, err); }
+    }
+    curseur = page.truncated ? page.cursor : undefined;
+  } while (curseur);
+
+  return { cible, sources };
+}
+
+/**
+ * Reprise des compteurs après un remontage (droit « utilisateurs »).
+ *  GET  /admin/compteurs/reamorcer : montre l'état actuel, ce qui serait appliqué et d'où il vient ; ne change rien.
+ *  POST /admin/compteurs/reamorcer { confirmation: 'REAMORCER' } : applique. Un compteur ne recule jamais.
+ */
+async function routeReamorcage(request, env, url) {
+  if (url.pathname !== '/admin/compteurs/reamorcer') return null;
+  const moi = await exigerDroit(request, env, 'utilisateurs');
+  const avant = (await compteur(env, { action: 'etat' })).etat;
+  const { cible, sources } = await calculerReamorcage(env);
+  if (request.method === 'GET') return { status: 200, body: { avant, cible, sources } };
+  if (request.method === 'POST') {
+    const b = await lireJson(request);
+    if (b.confirmation !== 'REAMORCER') throw new HttpError(400, 'Confirmation absente : écrivez REAMORCER.');
+    const out = await compteur(env, { action: 'reamorcer', etat: cible, par: moi.matricule });
+    return { status: 200, body: { avant, apres: out.etat, sources } };
+  }
+  return null;
 }
 
 // ------------------------------------------------------------------ réponses et CORS
@@ -1507,7 +1599,7 @@ export default {
     const note = operation ? await noterDebut(request, env, operation) : null;
     try {
       const out = (url.pathname.startsWith('/auth/') && (await routeAuth(request, env, url)))
-        || (url.pathname.startsWith('/admin/') && ((await routeRemiseAZero(request, env, url)) || (await routeSauvegardes(request, env, url)) || (await routeEffacerEssai(request, env, url)) || (await routeAdmin(request, env, url))))
+        || (url.pathname.startsWith('/admin/') && ((await routeRemiseAZero(request, env, url)) || (await routeSauvegardes(request, env, url)) || (await routeReamorcage(request, env, url)) || (await routeEffacerEssai(request, env, url)) || (await routeAdmin(request, env, url))))
         || (await routeGeometries(request, env, url))
         || (await routeDepot(request, env, url));
       if (!out) return reply(request, env, 404, { erreur: 'Route inconnue.' });
