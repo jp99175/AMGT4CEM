@@ -427,3 +427,11 @@ html[data-app="reglages"] body {
 
 .ss .it.l.cut.ko:after{color:#c62828}
 .ss .cmt.ko{background:#fdecea;color:#a12a1e;border-color:#e8a8a2}
+
+/* Nettoyage du stockage (corbeille) */
+.nt-ligne { cursor: pointer; align-items: flex-start; gap: 10px; }
+.nt-ic { display: inline-block; vertical-align: middle; width: 23px; height: 23px; background: currentColor; -webkit-mask: url(../annotate/icons/icone-poubelle.svg) center / contain no-repeat; mask: url(../annotate/icons/icone-poubelle.svg) center / contain no-repeat; }
+.nt-det { margin: -4px 0 8px 40px; font-size: 13px; color: var(--amgt-second); }
+.nt-det ul { margin: 4px 0 0; padding-left: 18px; word-break: break-all; }
+.nt-journal { margin: 0; padding-left: 18px; font-size: 13px; color: var(--amgt-second); }
+.nt-journal li { margin: 3px 0; }

@@ -261,6 +261,11 @@ Reglages.register({
       aide: 'Phase d\'essai : effacer les fiches du serveur et des appareils, repartir de 2026-0001.',
       ecran: window.AMGT4CEM_RemiseAZeroEcran,
     }] : []),
+    ...(window.AMGT4CEM_NettoyageEcran ? [{
+      texte: 'Nettoyage du stockage',
+      aide: 'Mettre à la corbeille les fichiers du stockage R2 dont l\'application n\'a plus besoin (restaurable 30 jours).',
+      ecran: window.AMGT4CEM_NettoyageEcran,
+    }] : []),
     ...(window.AMGT4CEM_ArborescenceEcran ? [{
       texte: 'Arborescence du stockage',
       aide: 'Tout ce que contient le stockage R2, dossier par dossier (lecture seule).',

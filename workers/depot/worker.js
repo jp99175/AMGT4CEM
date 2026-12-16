@@ -62,6 +62,7 @@
  * X-Depot-Code) reste accepté pour /depot et /sante. Dès le premier compte activé, il ne sert plus.
  */
 
+import { routeNettoyage } from './nettoyage.js';
 import { creerRoutesGeometries, cleCourant, prefixeVersions, prefixeDepots, planSauvegardes, CONSERVATION } from './geometries.js';
 
 const MAX_BYTES = 30 * 1024 * 1024;
@@ -1599,7 +1600,7 @@ export default {
     const note = operation ? await noterDebut(request, env, operation) : null;
     try {
       const out = (url.pathname.startsWith('/auth/') && (await routeAuth(request, env, url)))
-        || (url.pathname.startsWith('/admin/') && ((await routeRemiseAZero(request, env, url)) || (await routeSauvegardes(request, env, url)) || (await routeReamorcage(request, env, url)) || (await routeEffacerEssai(request, env, url)) || (await routeAdmin(request, env, url))))
+        || (url.pathname.startsWith('/admin/') && ((await routeRemiseAZero(request, env, url)) || (await routeSauvegardes(request, env, url)) || (await routeReamorcage(request, env, url)) || (await routeEffacerEssai(request, env, url)) || (await routeNettoyage(request, env, url, { exigerDroit, HttpError, lireJson })) || (await routeAdmin(request, env, url))))
         || (await routeGeometries(request, env, url))
         || (await routeDepot(request, env, url));
       if (!out) return reply(request, env, 404, { erreur: 'Route inconnue.' });
