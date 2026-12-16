@@ -329,7 +329,7 @@ const fichierSimple = (titre, chemin, cls = '') => item({ ico: 'db', titre, lign
 function pageHtml(v, recalcul) {
   const publicHtml = [
     carte('fond', 'ly', 'Fond de plan UrbIS', 'pn',
-      item({ titre: 'Tuiles WMTS (CIRB)', lignes: [court(v.urbisTuilesUrl), `(nom de la couche : ${v.urbisTuilesLayer})`], cls: 'pd' })),
+      item({ titre: 'Tuiles WMTS (CIRB)', lignes: [court(v.urbisTuilesUrl), `(nom de la couche : ${v.urbisTuilesLayer})`], cls: 'l' })),
     carte('ortho', 'ly', 'Orthophotos', 'pn',
       item({ titre: 'Bruciel', em: '1935 à 1996', lignes: [court(v.brucielHistoriqueUrl)] })
       + item({ titre: 'Photos aériennes UrbIS', em: '2004 à 2024', lignes: [court(v.brucielRecentUrl)] })
