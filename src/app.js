@@ -113,6 +113,20 @@
   // Adresse ?page=carto&etiquettes=1 (Réglages > Adaptations de plans) : mode édition des étiquettes de planche et de tronçon.
   if (AMGT4CEM_Router && AMGT4CEM_Router.params && AMGT4CEM_Router.params.get('etiquettes')) ouvrirEtiquettes();
 
+  // Adresse ?page=carto&selecteur=ortho|topo|ditp|patrimoine|nappe (Réglages > Avancé > Sources et stockage) : ouvre l'écran
+  // de sélection de la couche, comme « modifier la sélection » du menu Carte.
+  const selecteur = AMGT4CEM_Router && AMGT4CEM_Router.params && AMGT4CEM_Router.params.get('selecteur');
+  if (selecteur) {
+    const ouvreurs = {
+      ortho: () => AMGT4CEM_OrthoPicker.open(),
+      topo: () => AMGT4CEM_UrbisTopoPicker.open(),
+      ditp: () => AMGT4CEM_DitpDiovPicker.open(),
+      patrimoine: () => AMGT4CEM_PatrimoinePicker.open(),
+      nappe: () => AMGT4CEM_NappeLayer.openPicker(),
+    };
+    try { if (ouvreurs[selecteur]) ouvreurs[selecteur](); } catch (err) { console.warn('[AMGT4CEM] Écran de sélection non ouvert :', err); }
+  }
+
   /**
    * Affiche les couches nécessaires, charge le plugin src/peLabelEditor/ et prépare le retour : à la sortie, les couches
    * cochées pour l'occasion sont décochées et l'on revient à Adaptations de plans.

@@ -1,11 +1,10 @@
 /**
- * Réglages > « Services et relais (avancé) » : adresses des services externes (UrbIS, orthophotos, géocodeur),
- * adresse du relais d'enregistrement et code administrateur. Reprend, en un seul écran, les onglets « Sources » et
- * « Serveur » de la fenêtre ⚙ de l'ancienne interface (src/settingsPanel.js, non modifiée), avec les mêmes
- * services (AMGT4CEM_Services, AMGT4CEM_PeLabelAnchors) : les valeurs enregistrées sont donc les mêmes.
+ * Réglages > Avancé > « Relais d'enregistrement » : adresse du relais par lequel l'application écrit sur le serveur.
+ * Les adresses des services externes sont dans « Sources et stockage » (sourcesStockage.js), depuis le 16/12/2026.
  *
- * Réservé au droit « utilisateurs » (comme l'était l'engrenage). Le code administrateur du relais n'est jamais
- * enregistré : il n'est gardé que le temps de l'onglet du navigateur (sessionStorage).
+ * Réservé au droit « utilisateurs ». Le code administrateur du relais est demandé par une fenêtre au moment d'enregistrer
+ * et n'est jamais enregistré : il n'est gardé que le temps de l'onglet du navigateur (sessionStorage).
+ * Contient aussi l'écran « Adaptations de plans » et la déclaration du bloc Avancé.
  */
 (function () {
 const Reglages = window.AMGT4CEM_Reglages;
@@ -19,18 +18,13 @@ const h = (tag, attrs, ...kids) => {
   return n;
 };
 
-const CHAMPS = [
-  { cle: 'urbisTuilesUrl', libelle: 'Fond UrbIS — adresse du service de tuiles (WMTS)' },
-  { cle: 'urbisTuilesLayer', libelle: 'Fond UrbIS — nom de la couche de tuiles' },
-  { cle: 'urbisUrl', libelle: 'Fond UrbIS, repli — adresse du service WMS' },
-  { cle: 'urbisLayers', libelle: 'Fond UrbIS, repli — nom de la couche WMS' },
-  { cle: 'brucielHistoriqueUrl', libelle: 'Orthophotos historiques (1935–1996) — adresse du service WMS' },
-  { cle: 'brucielRecentUrl', libelle: 'Orthophotos récentes (2004–2022) — adresse du service WMS' },
-  { cle: 'flandreUrl', libelle: 'Orthophotos Flandre (2000–2025) — adresse du service WMS' },
-  { cle: 'geocoderUrl', libelle: 'Recherche d\'adresses — adresse du géocodeur' },
-  { cle: 'relayUrl', libelle: 'Adresse du relais d\'enregistrement', placeholder: 'https://…workers.dev' },
-];
+const MSG_CODE = 'Demandé pour enregistrer sur le serveur. Il n\'est jamais enregistré : il est gardé seulement le temps de cet onglet du navigateur.';
 
+/**
+ * Écran « Relais d'enregistrement » : l'adresse du relais, par lequel l'application écrit sur le serveur. Les adresses des
+ * services externes se modifient dans « Sources et stockage ». Le code administrateur est demandé par une fenêtre au moment
+ * de tester ou d'enregistrer (gardé seulement le temps de l'onglet).
+ */
 async function monter(conteneur) {
   conteneur.textContent = '';
   conteneur.append(h('p', { class: 'rgl-note', text: 'Chargement…' }));
@@ -38,27 +32,8 @@ async function monter(conteneur) {
   conteneur.textContent = '';
 
   const valeurs = AMGT4CEM_Services.current();
-  const champs = {};
-  const ligne = (c) => {
-    const input = h('input', { type: 'text', class: 'rgl-input rgl-input--large', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', ...(c.placeholder ? { placeholder: c.placeholder } : {}) });
-    input.value = valeurs[c.cle] || '';
-    champs[c.cle] = input;
-    return h('label', { class: 'rgl-champ' }, h('span', { text: c.libelle }), input);
-  };
-
-  // Mode d'affichage du fond UrbIS (commun à tous les agents) : tuiles avec WMS en repli, ou WMS seul.
-  const mode = h('select', { class: 'rgl-input rgl-input--large' },
-    h('option', { value: 'tuiles', text: 'Tuiles, avec le WMS en repli' }),
-    h('option', { value: 'wms', text: 'WMS seul (sans les tuiles)' }));
-  mode.value = valeurs.urbisMode === 'wms' ? 'wms' : 'tuiles';
-
-  const code = h('input', { type: 'password', class: 'rgl-input rgl-input--large', autocomplete: 'off' });
-  const majCode = () => {
-    code.value = '';
-    code.placeholder = AMGT4CEM_PeLabelAnchors.getAdminCode() ? 'Code déjà saisi (laisser vide pour le garder)' : 'Code administrateur du relais';
-  };
-  majCode();
-  const codeActuel = () => code.value.trim() || AMGT4CEM_PeLabelAnchors.getAdminCode();
+  const input = h('input', { type: 'text', class: 'rgl-input rgl-input--large', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'https://…workers.dev' });
+  input.value = valeurs.relayUrl || '';
 
   const statut = h('p', { class: 'rgl-statut', role: 'status', hidden: '' });
   const dire = (texte, genre) => {
@@ -69,37 +44,32 @@ async function monter(conteneur) {
 
   const tester = h('button', { type: 'button', class: 'rgl-btn', text: 'Tester le relais' });
   tester.addEventListener('click', async () => {
+    const code = await AMGT4CEM_PeLabelAnchors.demanderCode(MSG_CODE);
+    if (!code) { dire('Test annulé : le code administrateur n\'a pas été saisi.'); return; }
     dire('Test en cours…');
-    try { dire(await AMGT4CEM_PeLabelAnchors.checkConnection(champs.relayUrl.value.trim(), codeActuel()), 'ok'); } catch (err) { dire(err.message, 'erreur'); }
+    try { dire(await AMGT4CEM_PeLabelAnchors.checkConnection(input.value.trim(), code), 'ok'); } catch (err) { AMGT4CEM_PeLabelAnchors.setAdminCode(''); dire(err.message, 'erreur'); }
   });
 
   const enregistrer = h('button', { type: 'button', class: 'rgl-btn rgl-btn--primary', text: 'Enregistrer' });
   enregistrer.addEventListener('click', async () => {
-    const saisie = { ...Object.fromEntries(Object.entries(champs).map(([k, input]) => [k, input.value.trim()])), urbisMode: mode.value };
-    const c = codeActuel();
-    const relais = saisie.relayUrl || AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl;
-    if (!relais || !c) { dire('Pour enregistrer sur le serveur : renseigner l\'adresse du relais et le code administrateur.', 'erreur'); return; }
+    const relais = input.value.trim();
+    if (!relais) { dire('Renseigner l\'adresse du relais.', 'erreur'); return; }
+    const code = await AMGT4CEM_PeLabelAnchors.demanderCode(MSG_CODE);
+    if (!code) { dire('Enregistrement annulé : le code administrateur n\'a pas été saisi.'); return; }
     dire('Enregistrement sur le serveur…');
     enregistrer.disabled = true;
     try {
-      await AMGT4CEM_Services.save(saisie, relais, c);
-      AMGT4CEM_PeLabelAnchors.setAdminCode(c);
-      majCode();
+      await AMGT4CEM_Services.save({ ...valeurs, relayUrl: relais }, relais, code);
       dire('Enregistré sur le serveur. Appliqué à tous après le redéploiement du site (1 à 3 minutes) ; rechargez ensuite la page. Sur cet appareil, la valeur enregistrée est gardée en attendant.', 'ok');
     } catch (err) {
-      AMGT4CEM_PeLabelAnchors.setAdminCode(''); // un code refusé ne doit pas rester en mémoire
-      majCode();
-      dire(err.message, 'erreur');
+      dire(err.message, 'erreur'); // un code refusé est déjà oublié (putToRelay)
     } finally { enregistrer.disabled = false; }
   });
 
   conteneur.append(
-    h('p', { class: 'rgl-note', text: 'Réglages communs à tous les agents, enregistrés sur le serveur. À modifier uniquement si l\'un de ces services externes change d\'adresse.' }),
-    h('section', { class: 'rgl-bloc rgl-bloc--formulaire' }, h('h2', { class: 'rgl-bloc__titre', text: 'Services externes' }), h('p', { class: 'rgl-aide', text: 'Par défaut, le fond UrbIS s\'affiche avec les tuiles ; le WMS n\'est utilisé qu\'en repli, si les tuiles ne répondent pas. « WMS seul » affiche toujours le WMS, pour tous les agents.' }), h('label', { class: 'rgl-champ' }, h('span', { text: 'Fond UrbIS — mode d\'affichage' }), mode), ...CHAMPS.slice(0, -1).map(ligne)),
+    h('p', { class: 'rgl-note', text: 'Adresse du relais par lequel l\'application écrit sur le serveur. Les adresses des services externes se modifient dans « Sources et stockage ».' }),
     h('section', { class: 'rgl-bloc rgl-bloc--formulaire' }, h('h2', { class: 'rgl-bloc__titre', text: 'Relais d\'enregistrement' }),
-      ligne(CHAMPS[CHAMPS.length - 1]),
-      h('label', { class: 'rgl-champ' }, h('span', { text: 'Code administrateur' }), code),
-      h('p', { class: 'rgl-aide', text: 'Le code n\'est jamais enregistré : il n\'est gardé que le temps de cet onglet du navigateur.' })),
+      h('label', { class: 'rgl-champ' }, h('span', { text: 'Adresse du relais d\'enregistrement' }), input)),
     statut,
     h('div', { class: 'rgl-actions' }, tester, enregistrer));
   if (AMGT4CEM_Services.enAttente()) dire('Un enregistrement récent est en cours de déploiement sur le site (1 à 3 minutes) : les valeurs affichées sont celles que vous avez enregistrées.', 'ok');
@@ -165,11 +135,17 @@ Reglages.register({
   titre: 'Avancé',
   droit: null, // chaque ligne porte son propre droit
   lignes: (s) => [
+    // Sources et stockage (onglet Carte) : droit « utilisateurs », à renommer « admin » plus tard.
+    ...(AMGT4CEM_Auth.aDroit('utilisateurs', s) && window.AMGT4CEM_SourcesStockage ? [{
+      texte: 'Sources et stockage',
+      aide: 'Où chaque couche et chaque outil de la carte lit ses données ; adresses des services externes.',
+      ecran: AMGT4CEM_SourcesStockage.ecran,
+    }] : []),
     // Services et relais : droit « utilisateurs » (la ligne n'apparaît pas sans lui).
     ...(AMGT4CEM_Auth.aDroit('utilisateurs', s) ? [{
-      texte: 'Services et relais',
-      aide: 'Adresses des services externes (UrbIS, orthophotos, géocodeur) et du relais d\'enregistrement.',
-      ecran: { id: 'services', titre: 'Services et relais', monter },
+      texte: 'Relais d\'enregistrement',
+      aide: 'Adresse du relais par lequel l\'application écrit sur le serveur.',
+      ecran: { id: 'services', titre: 'Relais d\'enregistrement', monter },
     }] : []),
     // Utilisateurs : droit « utilisateurs » ; grisée sans lui (écran défini dans reglages.js : liste des intervenants, droits, sécurité).
     {

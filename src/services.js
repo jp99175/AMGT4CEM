@@ -201,6 +201,12 @@ const AMGT4CEM_Services = {
       brucielRecentUrl: this._url('urbis-orthophotos'),
       flandreUrl: this._url('flandre'),
       geocoderUrl: this._url('geocodeur'),
+      masqueUrl: this._url('urbis-vector'),
+      urbisTopoUrl: this._url('urbis-topo'),
+      metroUrl: this._url('metro'),
+      metroCouche: (this._services && this._services.services && this._services.services.metro && this._services.services.metro.couche) || '',
+      eauxUrl: this._url('eaux-souterraines'),
+      geologieUrl: this._url('geologie'),
       relayUrl: (this._services && this._services.relais && this._services.relais.url) || '',
     };
   },
@@ -223,6 +229,11 @@ const AMGT4CEM_Services = {
       brucielRecentUrl: 'urbis-orthophotos',
       flandreUrl: 'flandre',
       geocoderUrl: 'geocodeur',
+      masqueUrl: 'urbis-vector',
+      urbisTopoUrl: 'urbis-topo',
+      metroUrl: 'metro',
+      eauxUrl: 'eaux-souterraines',
+      geologieUrl: 'geologie',
     };
     const services = JSON.parse(JSON.stringify(this._services || { version: 1, relais: {}, services: {} }));
     services.services = services.services || {};
@@ -232,9 +243,18 @@ const AMGT4CEM_Services = {
       if (!isUrl(v)) throw new Error(`Adresse invalide pour « ${key} » (https obligatoire) : ${v}`);
       services.services[key] = { ...(services.services[key] || {}), url: v };
     }
-    const relay = (values.relayUrl || '').trim();
-    if (relay && !isUrl(relay)) throw new Error(`Adresse du relais invalide (https obligatoire) : ${relay}`);
-    services.relais = { ...(services.relais || {}), url: relay };
+    // L'adresse du relais n'est réécrite que si l'appelant la fournit (les panneaux de « Sources et stockage » ne la touchent pas).
+    if (values.relayUrl !== undefined) {
+      const relay = (values.relayUrl || '').trim();
+      if (relay && !isUrl(relay)) throw new Error(`Adresse du relais invalide (https obligatoire) : ${relay}`);
+      services.relais = { ...(services.relais || {}), url: relay };
+    }
+    // Nom de la couche du service Métro (MobiGIS), gardé avec son adresse.
+    const metroCouche = (values.metroCouche || '').trim();
+    if (metroCouche) {
+      if (!/^[\w:.,-]{1,100}$/.test(metroCouche)) throw new Error(`Nom de couche invalide : ${metroCouche}`);
+      services.services.metro = { ...(services.services.metro || {}), couche: metroCouche };
+    }
 
     const layers = (values.urbisLayers || '').trim();
     if (layers && !/^[\w:.,-]{1,100}$/.test(layers)) throw new Error(`Nom de couche invalide : ${layers}`);
@@ -266,6 +286,7 @@ const AMGT4CEM_Services = {
         this._noterAttente({ urbis });
       }
     }
-    if (relay) AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl = relay; // prise en compte immédiate
+    const relayEnvoye = values.relayUrl !== undefined ? (values.relayUrl || '').trim() : '';
+    if (relayEnvoye) AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl = relayEnvoye; // prise en compte immédiate
   },
 };

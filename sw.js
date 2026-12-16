@@ -12,7 +12,7 @@
  */
 'use strict';
 
-const VERSION = '20261214-1850'; // @VERSION (écrit par tools/stamp-sw.sh)
+const VERSION = '20261216-1429'; // @VERSION (écrit par tools/stamp-sw.sh)
 const CACHE = 'amgt4cem-app';
 const DELAI_RESEAU_MS = 4000;
 const PARALLELE = 6;
@@ -177,6 +177,7 @@ const FICHIERS = [
   './src/reglages/retoursEcran.js',
   './src/reglages/sauvegardesEcran.js',
   './src/reglages/serveur.js',
+  './src/reglages/sourcesStockage.js',
   './src/reglages/stockageEcran.js',
   './src/router.js',
   './src/scaleControl.js',
