@@ -83,15 +83,24 @@ async function lireCouches(url, service) {
   const ctl = new AbortController();
   const minuterie = setTimeout(() => ctl.abort(), 20000);
   try {
-    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}service=${service}&request=GetCapabilities`, { signal: ctl.signal, cache: 'no-store' });
+    const version = service === 'WMS' ? '&version=1.3.0' : '';
+    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}service=${service}&request=GetCapabilities${version}`, { signal: ctl.signal, cache: 'no-store' });
     if (!r.ok) return { erreur: `le service répond une erreur (HTTP ${r.status})` };
-    const doc = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    const texte = await r.text();
+    const doc = new DOMParser().parseFromString(texte, 'text/xml');
     const enfant = (el, nom) => Array.from(el.children).find((c) => c.localName === nom);
     const tag = service === 'WMTS' ? 'Layer' : service === 'WFS' ? 'FeatureType' : 'Layer';
     const champ = service === 'WMTS' ? 'Identifier' : 'Name';
-    const noms = Array.from(doc.getElementsByTagNameNS('*', tag)).map((l) => { const e = enfant(l, champ); return e ? e.textContent.trim() : ''; }).filter(Boolean);
+    let noms = Array.from(doc.getElementsByTagNameNS('*', tag)).map((l) => { const e = enfant(l, champ); return e ? e.textContent.trim() : ''; }).filter(Boolean);
+    if (!noms.length) { // lecture de secours : balises de nom repérées dans le texte
+      const re = new RegExp(`<(?:[\\w-]+:)?${champ}>\\s*([^<\\s][^<]*?)\\s*</`, 'g');
+      noms = Array.from(texte.matchAll(re), (m) => m[1]).filter((n) => n !== 'WMS' && n !== 'WFS' && n !== 'WMTS');
+    }
     const uniques = [...new Set(noms)].sort((a, b) => a.localeCompare(b));
-    return uniques.length ? { noms: uniques } : { erreur: 'aucune couche trouvée dans la réponse' };
+    if (uniques.length) return { noms: uniques };
+    const racine = doc.documentElement ? doc.documentElement.localName : '?';
+    const debut = texte.replace(/\s+/g, ' ').slice(0, 90);
+    return { erreur: `aucune couche trouvée (réponse « ${racine} » : ${debut}…)` };
   } catch (err) {
     return { erreur: err && err.name === 'AbortError' ? 'pas de réponse au bout de 20 s' : 'liste non lisible (réseau, adresse ou règle du navigateur)' };
   } finally { clearTimeout(minuterie); }
