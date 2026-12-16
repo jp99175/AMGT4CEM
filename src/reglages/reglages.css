@@ -425,8 +425,6 @@ html[data-app="reglages"] body {
 .ss .cl input[hidden]{display:none}
 .ss .cl-note{font-size:11px;color:#4c5d65;margin-top:4px}
 
-.ss .it.l.cut.ko:after{color:#c62828}
-.ss .cmt.ko{background:#fdecea;color:#a12a1e;border-color:#e8a8a2}
 
 /* Nettoyage du stockage (corbeille) */
 .nt-ligne { cursor: pointer; align-items: flex-start; gap: 10px; }

@@ -140,17 +140,6 @@ async function sonderGeocodeur(url) {
   }
 }
 
-/** Vrai si le service répond qu'il est désactivé (« Service WMS is disabled »), lisible seulement si le navigateur le permet. */
-async function serviceDesactive(url, service) {
-  if (!url) return false;
-  const ctl = new AbortController();
-  const minuterie = setTimeout(() => ctl.abort(), 8000);
-  try {
-    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}service=${service}&request=GetCapabilities`, { signal: ctl.signal, cache: 'no-store' });
-    return /is disabled/i.test((await r.text()).slice(0, 2000));
-  } catch (err) { return false; } finally { clearTimeout(minuterie); }
-}
-
 /** État du dépôt R2 (null hors connexion). */
 async function etatDepot() {
   if (!window.AMGT4CEM_Stockage) return null;
@@ -186,14 +175,10 @@ const PANNEAUX = {
     champs: [
       { cle: 'urbisTuilesUrl', lib: 'Adresse du service de tuiles (WMTS)' },
       { cle: 'urbisTuilesLayer', lib: 'Nom de la couche de tuiles', liste: { service: 'WMTS', url: 'urbisTuilesUrl' } },
-      { cle: 'urbisUrl', lib: 'Adresse du service WMS (repli)' },
-      { cle: 'urbisLayers', lib: 'Nom de la couche WMS', liste: { service: 'WMS', url: 'urbisUrl' } },
     ],
-    info: 'WMS désactivé par la CIRB (constaté le 16/12/2026) : le serveur répond « Service WMS is disabled », à l\'ancienne adresse comme à BaseMaps. Le repli est donc inactif ; les tuiles (WMTS) assurent l\'affichage. Le repli se réactivera de lui-même si le service revient.',
     bouton: 'Tester',
     controles: (v) => [
       ['Tuiles', () => sonder(v.urbisTuilesUrl, 'WMTS', v.urbisTuilesLayer)],
-      ['WMS', () => sonder(v.urbisUrl, 'WMS', v.urbisLayers)],
     ],
   },
   ortho: {
@@ -341,12 +326,10 @@ const carte = (id, ico, titre, crayon, corps, info) =>
   `<div class="card" data-carte="${id}"><div class="nm">${ic(ico, 'ti')}<span>${esc(titre)}</span><button type="button" class="pen" data-ouvre="${id}" aria-label="${crayon === 'gl' ? 'Voir' : 'Modifier'} : ${esc(titre)}" title="${crayon === 'gl' ? 'Voir (lecture seule)' : 'Modifier'}">${ic(crayon, 'pen')}</button></div>${corps}${info ? `<div class="info">${ic('in')}<div>${info}</div></div>` : ''}</div>`;
 const fichierSimple = (titre, chemin, cls = '') => item({ ico: 'db', titre, lignes: [chemin], cls });
 
-function pageHtml(v, recalcul, wmsHs) {
+function pageHtml(v, recalcul) {
   const publicHtml = [
     carte('fond', 'ly', 'Fond de plan UrbIS', 'pn',
-      item({ titre: 'Tuiles WMTS (CIRB)', lignes: [court(v.urbisTuilesUrl), `(nom de la couche : ${v.urbisTuilesLayer})`], cls: 'pd' })
-      + item({ titre: 'WMS UrbIS', em: 'repli', lignes: [court(v.urbisUrl), `(nom de la couche : ${v.urbisLayers})`], cls: `l d${wmsHs ? ' cut ko' : ''}`,
-        plus: wmsHs ? `<div class="cmt ko">${ic('in')}<span>service désactivé par la CIRB</span></div>` : '' })),
+      item({ titre: 'Tuiles WMTS (CIRB)', lignes: [court(v.urbisTuilesUrl), `(nom de la couche : ${v.urbisTuilesLayer})`], cls: 'pd' })),
     carte('ortho', 'ly', 'Orthophotos', 'pn',
       item({ titre: 'Bruciel', em: '1935 à 1996', lignes: [court(v.brucielHistoriqueUrl)] })
       + item({ titre: 'Photos aériennes UrbIS', em: '2004 à 2024', lignes: [court(v.brucielRecentUrl)] })
@@ -559,10 +542,9 @@ async function monter(conteneur) {
   racine.append(zone);
   conteneur.append(racine);
 
-  let wmsHs = false;
   const liste = () => {
     zone.textContent = '';
-    zone.insertAdjacentHTML('beforeend', pageHtml(v, recalculNecessaire(etat), wmsHs));
+    zone.insertAdjacentHTML('beforeend', pageHtml(v, recalculNecessaire(etat)));
     zone.querySelectorAll('[data-ouvre]').forEach((b) => b.addEventListener('click', () => ouvrir(b.getAttribute('data-ouvre'))));
     if (AMGT4CEM_Services.enAttente()) zone.prepend(h('div', { class: 'msg ok', text: 'Un enregistrement récent est en cours de déploiement sur le site (1 à 3 minutes) : les valeurs affichées sont celles que vous avez enregistrées.' }));
   };
@@ -572,8 +554,6 @@ async function monter(conteneur) {
     window.scrollTo(0, 0);
   };
   liste();
-  // Contrôle du repli WMS en arrière-plan : la page s'affiche d'abord, la croix rouge s'ajoute si le service est désactivé.
-  serviceDesactive(v.urbisUrl, 'WMS').then((hs) => { if (hs && zone.querySelector('[data-carte]')) { wmsHs = true; liste(); } });
 }
 
 window.AMGT4CEM_SourcesStockage = { ecran: { id: 'sources', titre: 'Sources et stockage', monter } };

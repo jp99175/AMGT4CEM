@@ -107,9 +107,8 @@ const AMGT4CEM_Basemap = {
   },
 
   /**
-   * Fond UrbIS : tuiles pré-calculées (WMTS, config.basemaps.urbis.tuiles) si elles sont configurées, avec repli
-   * automatique sur le WMS si les premières tuiles échouent toutes (service injoignable, couche renommée...) ;
-   * sinon WMS seul. Les tuiles sont demandées dans la grille Lambert 72 du service (TileMatrixSet « EPSG:31370 »), qui est
+   * Fond UrbIS : tuiles pré-calculées (WMTS, config.basemaps.urbis.tuiles). Plus de repli automatique sur le WMS
+   * (service désactivé par la CIRB, 16/12/2026) ; sans tuiles configurées, l'ancien chemin WMS reste utilisé tel quel. Les tuiles sont demandées dans la grille Lambert 72 du service (TileMatrixSet « EPSG:31370 »), qui est
    * aussi celle de la carte (lambertGrid.js) : une tuile correspond exactement à une case de la carte, sans reprojection.
    */
   _buildUrbisLayer() {
@@ -129,19 +128,6 @@ const AMGT4CEM_Basemap = {
       noWrap: true,
     });
 
-    // Repli : 3 tuiles en erreur sans qu'aucune n'ait chargé -> on remet le WMS à la place.
-    let chargees = 0;
-    let erreurs = 0;
-    let basculé = false;
-    layer.on('tileload', () => { chargees += 1; });
-    layer.on('tileerror', () => {
-      erreurs += 1;
-      if (basculé || chargees > 0 || erreurs < 3) return;
-      if (!navigator.onLine) return; // hors ligne : le WMS ne répondrait pas non plus, on garde les tuiles (gardées sur l'appareil ou vides)
-      basculé = true;
-      console.warn('[AMGT4CEM] Tuiles UrbIS indisponibles, repli sur le WMS.');
-      if (this._currentLayer === layer) this._setActiveLayer(this._buildLayer(cfg));
-    });
     return layer;
   },
 
