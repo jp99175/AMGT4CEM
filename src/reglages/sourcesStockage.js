@@ -178,6 +178,7 @@ const PANNEAUX = {
       { cle: 'urbisUrl', lib: 'Adresse du service WMS (repli)' },
       { cle: 'urbisLayers', lib: 'Nom de la couche WMS', liste: { service: 'WMS', url: 'urbisUrl' } },
     ],
+    info: 'WMS désactivé par la CIRB (constaté le 16/12/2026) : le serveur répond « Service WMS is disabled », à l\'ancienne adresse comme à BaseMaps. Le repli est donc inactif ; les tuiles (WMTS) assurent l\'affichage. Le repli se réactivera de lui-même si le service revient.',
     bouton: 'Tester',
     controles: (v) => [
       ['Tuiles', () => sonder(v.urbisTuilesUrl, 'WMTS', v.urbisTuilesLayer)],
