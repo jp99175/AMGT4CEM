@@ -60,8 +60,13 @@ async function sonder(url, service, couche) {
   try {
     const r = await fetch(cible, { signal: ctl.signal, cache: 'no-store' });
     if (!r.ok) return { etat: 'ko', texte: `le service répond une erreur (HTTP ${r.status})` };
-    if (!couche) return { etat: 'ok', texte: 'le service répond' };
     const t = await r.text();
+    // Un service peut répondre « 200 » avec un rapport d'erreur (ex. « Service WMS is disabled ») : on le dit.
+    if (/ExceptionReport|ServiceExceptionReport/.test(t.slice(0, 600))) {
+      const m = t.match(/<(?:[\w-]+:)?(?:ExceptionText|ServiceException)[^>]*>\s*([\s\S]*?)\s*</);
+      return { etat: 'ko', texte: `le service répond par une erreur : ${(m ? m[1] : 'rapport d\'exception').replace(/\s+/g, ' ').slice(0, 160)}` };
+    }
+    if (!couche) return { etat: 'ok', texte: 'le service répond' };
     const nom = String(couche).split(':').pop();
     return t.includes(couche) || t.includes(nom)
       ? { etat: 'ok', texte: 'le service répond, couche trouvée' }
