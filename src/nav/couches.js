@@ -152,7 +152,7 @@ const Couches = {
       const sauver = boutonIcone('disquette', 'Enregistrer la sélection en cours comme défaut pour tous les utilisateurs connectés', 'amgt-defaut-disquette');
       sauver.addEventListener('click', async () => {
         if (!this.admin()) return;
-        if (!AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl) { dire('Adresse du relais non renseignée (Réglages > Avancé > Services et relais).', true); return; }
+        if (!AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl) { dire('Adresse du relais non renseignée (Réglages > Avancé > Relais d’enregistrement).', true); return; }
         const code = AMGT4CEM_PeLabelAnchors.getAdminCode();
         if (code) enregistrer(code); else demanderCode();
       });
@@ -259,7 +259,7 @@ const Couches = {
       e.stopPropagation();
       const kind = connectes.r.checked ? 'connectes' : 'public';
       const relais = AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl;
-      if (!relais) { this._msg('Adresse du relais non renseignée (Réglages > Avancé > Services et relais).', true); return; }
+      if (!relais) { this._msg('Adresse du relais non renseignée (Réglages > Avancé > Relais d’enregistrement).', true); return; }
       const c = code.value.trim() || AMGT4CEM_PeLabelAnchors.getAdminCode();
       if (!c) { this._msg('Saisir le code administrateur du relais.', true); return; }
       this._msg('Vérification…');

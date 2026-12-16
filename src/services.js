@@ -140,7 +140,7 @@ const AMGT4CEM_Services = {
         format: u.format,
         attribution: u.attribution,
         // Service de tuiles (WMTS) ; absent = WMS seul. L'adresse vient de services.json (clé « urbis-tuiles »), celle de urbis.json ne sert que de secours.
-        // Mode « wms » (Réglages > Services et relais) : on ignore les tuiles, le WMS est affiché seul, sans bascule.
+        // Mode « wms » (ancien réglage de la page « Services et relais », plus proposé depuis le 16/12/2026) : on ignore les tuiles, le WMS est affiché seul, sans bascule.
         tuiles: u.tuiles && u.mode !== 'wms' ? { ...u.tuiles, url: this._url('urbis-tuiles') || u.tuiles.url } : null,
       },
       // Ligne du temps unique : Bruciel historique (1935-1996) puis orthophotos récentes UrbIS (2004-2022).

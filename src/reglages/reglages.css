@@ -97,7 +97,7 @@ html[data-app="reglages"] body {
 .rgl-principal[hidden], .rgl-sous[hidden] { display: none; }
 /* Ancien lien « ‹ Réglages » et titre d'écran : remplacés par le bandeau à chaîne (charte du 02.12.2026). */
 
-/* Formulaires (Services et relais) */
+/* Formulaires (Relais d'enregistrement, autres écrans) */
 .rgl-bloc--formulaire { padding-bottom: 6px; }
 .rgl-champ { display: flex; flex-direction: column; gap: 4px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
 .rgl-input--large { width: 100%; font-weight: 400; }

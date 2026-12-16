@@ -141,7 +141,7 @@ Reglages.register({
       aide: 'Où chaque couche et chaque outil de la carte lit ses données ; adresses des services externes.',
       ecran: AMGT4CEM_SourcesStockage.ecran,
     }] : []),
-    // Services et relais : droit « utilisateurs » (la ligne n'apparaît pas sans lui).
+    // Relais d'enregistrement : droit « utilisateurs » (la ligne n'apparaît pas sans lui).
     ...(AMGT4CEM_Auth.aDroit('utilisateurs', s) ? [{
       texte: 'Relais d\'enregistrement',
       aide: 'Adresse du relais par lequel l\'application écrit sur le serveur.',

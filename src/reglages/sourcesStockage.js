@@ -522,7 +522,7 @@ function panneauDom(id, v, fermer, rafraichirPage) {
     const cles = modifiees();
     if (!cles.length) return;
     const relais = (AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl || '').trim();
-    if (!relais) { dire('L\'adresse du relais d\'enregistrement n\'est pas renseignée : voir Réglages > Avancé > Services et relais.', 'ko'); return; }
+    if (!relais) { dire('L\'adresse du relais d\'enregistrement n\'est pas renseignée : voir Réglages > Avancé > Relais d’enregistrement.', 'ko'); return; }
     const code = await AMGT4CEM_PeLabelAnchors.demanderCode(MSG_CODE);
     if (!code) { dire('Enregistrement annulé : le code administrateur n\'a pas été saisi.'); return; }
     btnEnreg.disabled = true; btnAnnuler.disabled = true;

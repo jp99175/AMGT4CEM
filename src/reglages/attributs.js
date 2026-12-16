@@ -615,7 +615,7 @@ async function monter(conteneur) {
     let relais = ''; let code = '';
     if (!r2) {
       relais = AMGT4CEM_Services.current().relayUrl || AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl;
-      if (!relais) { dire('Pour enregistrer : renseigner l\'adresse du relais (Réglages > Avancé > Services et relais).', 'erreur'); return; }
+      if (!relais) { dire('Pour enregistrer : renseigner l\'adresse du relais (Réglages > Avancé > Relais d’enregistrement).', 'erreur'); return; }
       code = await A.demanderCode();
       if (!code) { dire('Enregistrement annulé : code administrateur non saisi.', 'erreur'); return; }
     }

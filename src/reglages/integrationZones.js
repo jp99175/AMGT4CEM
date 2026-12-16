@@ -310,7 +310,7 @@ async function monter(conteneur, opts = {}) {
       const r2 = !estZone && !!window.AMGT4CEM_Stockage && AMGT4CEM_Stockage.source() === 'r2';
       // Zone dessinée avec la source R2 et les zones chargées dans R2 : enregistrement par le serveur de dépôt (droit « plans »), sans relais.
       const zr2 = estZone && !!window.AMGT4CEM_Stockage && AMGT4CEM_Stockage.lieuxDansR2();
-      if (!r2 && !zr2 && (!A || !relais)) { msg.textContent = 'Relais non configuré (Réglages > Avancé > Services et relais).'; return; }
+      if (!r2 && !zr2 && (!A || !relais)) { msg.textContent = 'Relais non configuré (Réglages > Avancé > Relais d’enregistrement).'; return; }
       sauver.disabled = true; msg.className = 'rgl-iz__msg'; msg.textContent = 'Vérification sur le serveur…';
       try {
         const cle = l.cle.slice(2);

@@ -232,7 +232,7 @@ const AMGT4CEM_PeLabelAnchors = {
    */
   async putToRelay(relayUrl, route, body, adminCode) {
     if (!relayUrl) {
-      throw new Error("Enregistrement impossible : adresse du relais non renseignée (Réglages > Avancé > Services et relais, voir workers/relay/README.md).");
+      throw new Error("Enregistrement impossible : adresse du relais non renseignée (Réglages > Avancé > Relais d’enregistrement, voir workers/relay/README.md).");
     }
     if (!adminCode) adminCode = await this.demanderCode();
     if (!adminCode) throw new Error('Enregistrement annulé : code administrateur non saisi.');

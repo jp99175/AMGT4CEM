@@ -141,7 +141,7 @@ const AMGT4CEM_DitpDiovPicker = {
   },
 
   _enregistrer() {
-    if (!AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl) return this._dire('Adresse du relais non renseignée (Réglages > Avancé > Services et relais).', true);
+    if (!AMGT4CEM_CONFIG.peLabelAnchorsRelayUrl) return this._dire('Adresse du relais non renseignée (Réglages > Avancé > Relais d’enregistrement).', true);
     const code = AMGT4CEM_PeLabelAnchors.getAdminCode();
     if (code) return this._envoyer(code);
     this._barre.innerHTML = '';
