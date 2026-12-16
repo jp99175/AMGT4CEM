@@ -12,7 +12,7 @@
   "tuiles": {
     "type": "wmts-kvp",
     "url": "https://geoservices-basemap.irisnet.be/geowebcache/service/wmts",
-    "layer": "UrbISNotLabeledColor",
+    "layer": "UrbISFrenchDutchLabeledGray",
     "tileMatrixSet": "EPSG:31370",
     "format": "image/png"
   },
