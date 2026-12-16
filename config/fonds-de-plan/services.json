@@ -12,7 +12,7 @@
     },
     "urbis": {
       "libelle": "UrbIS — fond de plan grisé (WMS, repli si les tuiles ne répondent pas)",
-      "url": "https://geoservices-urbis.irisnet.be/geoserver/BaseMaps/ows"
+      "url": "https://geoservices-urbis.irisnet.be/geoserver/Urbis/wms"
     },
     "bruciel": {
       "libelle": "Bruciel — orthophotos historiques 1935-1996 (WMS)",
