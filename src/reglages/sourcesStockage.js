@@ -77,6 +77,26 @@ async function sonder(url, service, couche) {
   } finally { clearTimeout(minuterie); }
 }
 
+/** Noms des couches d'un service (GetCapabilities) : { noms: [...] } ou { erreur: '…' }. */
+async function lireCouches(url, service) {
+  if (!url) return { erreur: 'adresse du service non renseignée' };
+  const ctl = new AbortController();
+  const minuterie = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}service=${service}&request=GetCapabilities`, { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) return { erreur: `le service répond une erreur (HTTP ${r.status})` };
+    const doc = new DOMParser().parseFromString(await r.text(), 'text/xml');
+    const enfant = (el, nom) => Array.from(el.children).find((c) => c.localName === nom);
+    const tag = service === 'WMTS' ? 'Layer' : service === 'WFS' ? 'FeatureType' : 'Layer';
+    const champ = service === 'WMTS' ? 'Identifier' : 'Name';
+    const noms = Array.from(doc.getElementsByTagNameNS('*', tag)).map((l) => { const e = enfant(l, champ); return e ? e.textContent.trim() : ''; }).filter(Boolean);
+    const uniques = [...new Set(noms)].sort((a, b) => a.localeCompare(b));
+    return uniques.length ? { noms: uniques } : { erreur: 'aucune couche trouvée dans la réponse' };
+  } catch (err) {
+    return { erreur: err && err.name === 'AbortError' ? 'pas de réponse au bout de 20 s' : 'liste non lisible (réseau, adresse ou règle du navigateur)' };
+  } finally { clearTimeout(minuterie); }
+}
+
 async function sonderGeocodeur(url) {
   if (!url) return { etat: 'ko', texte: 'adresse non renseignée' };
   try {
@@ -124,9 +144,9 @@ const PANNEAUX = {
     titre: 'Fond de plan UrbIS', modifiable: true,
     champs: [
       { cle: 'urbisTuilesUrl', lib: 'Adresse du service de tuiles (WMTS)' },
-      { cle: 'urbisTuilesLayer', lib: 'Nom de la couche de tuiles' },
+      { cle: 'urbisTuilesLayer', lib: 'Nom de la couche de tuiles', liste: { service: 'WMTS', url: 'urbisTuilesUrl' } },
       { cle: 'urbisUrl', lib: 'Adresse du service WMS (repli)' },
-      { cle: 'urbisLayers', lib: 'Nom de la couche WMS' },
+      { cle: 'urbisLayers', lib: 'Nom de la couche WMS', liste: { service: 'WMS', url: 'urbisUrl' } },
     ],
     bouton: 'Tester',
     controles: (v) => [
@@ -155,7 +175,7 @@ const PANNEAUX = {
     titre: 'Transport public - Métro', modifiable: true,
     champs: [
       { cle: 'metroUrl', lib: 'Adresse du service MobiGIS (WFS)' },
-      { cle: 'metroCouche', lib: 'Nom de la couche' },
+      { cle: 'metroCouche', lib: 'Nom de la couche', liste: { service: 'WFS', url: 'metroUrl' } },
     ],
     bouton: 'Tester',
     controles: (v) => [['MobiGIS', () => sonder(v.metroUrl, 'WFS', v.metroCouche)]],
@@ -336,6 +356,47 @@ function pageHtml(v, recalcul) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Panneau.
 
+const AUTRE = '__autre__';
+/**
+ * Liste déroulante des couches d'un service (remplace la saisie du nom de la couche) : lue dans le service, avec « Autre »
+ * pour saisir à la main. `inp` reste la valeur de référence du champ (enregistrement, annulation, test).
+ */
+function listeCouches(c, inp, saisies, majEtat) {
+  const boite = h('div', { class: 'cl' });
+  const sel = h('select', { class: 'cl-sel', 'aria-label': c.lib });
+  const rond = h('button', { type: 'button', class: 'ib cl-rf', 'aria-label': 'Actualiser la liste', title: 'Actualiser la liste', html: ic('rf') });
+  const note = h('div', { class: 'cl-note' });
+  let noms = [];
+  const afficher = () => {
+    const val = inp.value.trim();
+    sel.textContent = '';
+    const liste = noms.includes(val) || !val ? noms : [val, ...noms];
+    for (const n of liste) sel.append(h('option', { value: n, text: n === val && !noms.includes(n) ? `${n} (valeur actuelle)` : n }));
+    sel.append(h('option', { value: AUTRE, text: 'Autre (saisir à la main)…' }));
+    const libre = !noms.length;
+    sel.value = libre ? AUTRE : (val || noms[0]);
+    inp.hidden = !libre;
+    if (sel.value !== AUTRE && !val) { inp.value = sel.value; majEtat(); }
+  };
+  sel.addEventListener('change', () => {
+    if (sel.value === AUTRE) { inp.hidden = false; inp.focus(); } else { inp.hidden = true; inp.value = sel.value; majEtat(); }
+  });
+  const charger = async () => {
+    note.textContent = 'Lecture de la liste…';
+    const urlSrv = (saisies[c.liste.url] ? saisies[c.liste.url].value : '');
+    const r = await lireCouches(urlSrv.trim(), c.liste.service);
+    if (r.noms) { noms = r.noms; note.textContent = `${noms.length} couche${noms.length > 1 ? 's' : ''} lue${noms.length > 1 ? 's' : ''} dans le service`; } else { noms = []; note.textContent = `Liste non disponible : ${r.erreur}. Saisie à la main.`; }
+    afficher();
+  };
+  rond.addEventListener('click', charger);
+  // l'annulation et l'enregistrement remettent la valeur : la liste suit
+  inp.addEventListener('amgt-sync', afficher);
+  boite.append(h('div', { class: 'cl-lig' }, sel, rond), inp, note);
+  afficher();
+  charger();
+  return boite;
+}
+
 function panneauDom(id, v, fermer, rafraichirPage) {
   const def = PANNEAUX[id];
   const I = AMGT4CEM_Icones;
@@ -351,7 +412,7 @@ function panneauDom(id, v, fermer, rafraichirPage) {
   const dire = (t, k) => { msg.textContent = t || ''; msg.hidden = !t; msg.className = `msg${k ? ' ' + k : ''}`; };
 
   const entete = h('div', { class: 'ph' }, h('b', { text: def.titre }));
-  const btnAnnuler = def.modifiable ? btnIcone(I.svg('annuler'), 'Annuler les modifications', () => { for (const [cle, inp] of Object.entries(saisies)) { inp.value = v[cle] || ''; inp.classList.remove('mod'); } majEtat(); dire(''); }) : null;
+  const btnAnnuler = def.modifiable ? btnIcone(I.svg('annuler'), 'Annuler les modifications', () => { for (const [cle, inp] of Object.entries(saisies)) { inp.value = v[cle] || ''; inp.classList.remove('mod'); inp.dispatchEvent(new Event('amgt-sync')); } majEtat(); dire(''); }) : null;
   const btnEnreg = def.modifiable ? btnIcone(I.svg('disquette'), 'Enregistrer sur le serveur', () => enregistrer()) : null;
   if (def.modifiable) entete.append(btnAnnuler, btnEnreg);
   entete.append(btnIcone(I.svg('fermer'), 'Fermer', fermer));
@@ -374,7 +435,7 @@ function panneauDom(id, v, fermer, rafraichirPage) {
       inp.value = v[c.cle] || '';
       inp.addEventListener('input', majEtat);
       saisies[c.cle] = inp;
-      champ.append(inp);
+      if (c.liste) champ.append(listeCouches(c, inp, saisies, majEtat)); else champ.append(inp);
     } else {
       champ.append(h('div', { text: typeof c.val === 'function' ? c.val(v) : c.val }));
     }
@@ -429,7 +490,7 @@ function panneauDom(id, v, fermer, rafraichirPage) {
       delete valeurs.relayUrl; // l'adresse du relais n'est pas touchée ici
       await AMGT4CEM_Services.save(valeurs, relais, code);
       Object.assign(v, AMGT4CEM_Services.current());
-      for (const [c, inp] of Object.entries(saisies)) inp.value = v[c] || '';
+      for (const [c, inp] of Object.entries(saisies)) { inp.value = v[c] || ''; inp.dispatchEvent(new Event('amgt-sync')); }
       majEtat();
       dire('Enregistré sur le serveur. Le site se met à jour en 1 à 3 minutes : les autres appareils verront la nouvelle valeur après ce délai.', 'ok');
       rafraichirPage();

@@ -416,3 +416,11 @@ html[data-app="reglages"] body {
 .ss .res svg{stroke:currentColor}
 .ss .ln.fix{margin:8px 0 10px}
 .ss label.fl{display:block}
+
+.ss .cl-lig{display:flex;gap:6px;align-items:stretch}
+.ss .cl-sel{flex:1;min-width:0;border:1px solid #cfdde2;background:#fff;border-radius:8px;padding:7px 8px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:#14242c}
+.ss .cl-rf{width:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
+.ss .cl-rf svg{width:18px;height:18px}
+.ss .cl input{margin-top:6px}
+.ss .cl input[hidden]{display:none}
+.ss .cl-note{font-size:11px;color:#4c5d65;margin-top:4px}
