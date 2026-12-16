@@ -80,12 +80,25 @@ async function sonder(url, service, couche) {
 /** Noms des couches d'un service (GetCapabilities) : { noms: [...] } ou { erreur: '…' }. */
 async function lireCouches(url, service) {
   if (!url) return { erreur: 'adresse du service non renseignée' };
+  // Selon le serveur, la demande passe sans version, ou seulement avec une version précise : on essaie dans l'ordre.
+  const versions = service === 'WMS' ? ['', '1.3.0', '1.1.1'] : service === 'WFS' ? ['', '2.0.0', '1.1.0'] : [''];
+  let derniere = 'aucune couche trouvée';
+  for (const v of versions) {
+    const r = await lireCapacites(url, service, v);
+    if (r.noms) return r;
+    derniere = r.erreur;
+    if (r.reseau) break; // injoignable ou illisible : inutile d'insister
+  }
+  return { erreur: derniere };
+}
+
+async function lireCapacites(url, service, version) {
   const ctl = new AbortController();
   const minuterie = setTimeout(() => ctl.abort(), 20000);
   try {
-    const version = service === 'WMS' ? '&version=1.3.0' : '';
-    const r = await fetch(`${url}${url.includes('?') ? '&' : '?'}service=${service}&request=GetCapabilities${version}`, { signal: ctl.signal, cache: 'no-store' });
-    if (!r.ok) return { erreur: `le service répond une erreur (HTTP ${r.status})` };
+    const cible = `${url}${url.includes('?') ? '&' : '?'}service=${service}&request=GetCapabilities${version ? `&version=${version}` : ''}`;
+    const r = await fetch(cible, { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) return { erreur: `le service répond une erreur (HTTP ${r.status})`, reseau: true };
     const texte = await r.text();
     const doc = new DOMParser().parseFromString(texte, 'text/xml');
     const enfant = (el, nom) => Array.from(el.children).find((c) => c.localName === nom);
@@ -99,10 +112,13 @@ async function lireCouches(url, service) {
     const uniques = [...new Set(noms)].sort((a, b) => a.localeCompare(b));
     if (uniques.length) return { noms: uniques };
     const racine = doc.documentElement ? doc.documentElement.localName : '?';
-    const debut = texte.replace(/\s+/g, ' ').slice(0, 90);
-    return { erreur: `aucune couche trouvée (réponse « ${racine} » : ${debut}…)` };
+    const motif = Array.from(doc.getElementsByTagNameNS('*', 'ExceptionText')).map((e) => e.textContent.trim()).filter(Boolean)[0]
+      || Array.from(doc.getElementsByTagNameNS('*', 'ServiceException')).map((e) => e.textContent.trim()).filter(Boolean)[0];
+    const code = Array.from(doc.getElementsByTagNameNS('*', 'Exception'))[0];
+    const detail = motif || (code && code.getAttribute('exceptionCode')) || texte.replace(/\s+/g, ' ').slice(0, 120);
+    return { erreur: `aucune couche trouvée (réponse « ${racine} »${version ? `, version ${version}` : ''} : ${detail.slice(0, 220)})` };
   } catch (err) {
-    return { erreur: err && err.name === 'AbortError' ? 'pas de réponse au bout de 20 s' : 'liste non lisible (réseau, adresse ou règle du navigateur)' };
+    return { erreur: err && err.name === 'AbortError' ? 'pas de réponse au bout de 20 s' : 'liste non lisible (réseau, adresse ou règle du navigateur)', reseau: true };
   } finally { clearTimeout(minuterie); }
 }
 
