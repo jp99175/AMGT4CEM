@@ -22,8 +22,6 @@ const AMGT4CEM_LieuxTool = {
   _lieux: {},
   _viseurOn: true, // tracé au viseur (bouton main, sur PC à la souris seulement : déplacer la carte à la place ; au doigt, la carte se déplace à deux doigts)
   _editMode: null, // modification d'un contour : null (aucun sous-outil : rien n'est dessiné sur le contour) | 'point' (voir, prendre, déplacer un point, « + » en ajoute) | 'deplacer' (toute la forme) | 'tourner' (toute la forme)
-  _pk: null, // plan des PK lu dans R2 : { contenu, etag } ; ses blocs rigides se calent ici (voir _ouvrirBloc)
-  _bloc: null, // identifiant du bloc de rail en cours de calage (null = édition d'une zone)
   DECALAGE_PX: 60, // décalage du viseur au-dessus du doigt (pas à la souris)
 
   init(map, btn) {
@@ -42,7 +40,6 @@ const AMGT4CEM_LieuxTool = {
     this._map.getPane('amgtLieuxPane').style.pointerEvents = ''; // l'outil reçoit les clics de son calque (voir close)
     this._group.addTo(this._map);
     await this._readLieux();
-    await this._readPk();
     this._clickH = (e) => this._surClic(e);
     this._map.on('click', this._clickH);
     this._survolH = (e) => this._survol(e);
@@ -70,7 +67,6 @@ const AMGT4CEM_LieuxTool = {
     if (this._vueH) this._map.off('moveend', this._vueH);
     clearTimeout(this._aimantTimer);
     this._aimantPts = [];
-    this._blocQuitter();
     this._traceAbandon();
     this._viseurStop();
     this._modeActif = null;
@@ -90,21 +86,6 @@ const AMGT4CEM_LieuxTool = {
     this._map.getPane('amgtLieuxPane').style.pointerEvents = 'none';
     if (this._panel) this._panel.remove();
     this._panel = null;
-  },
-
-  /** Plan des PK (blocs rigides à caler) : lu dans R2 ; absent ou illisible, la liste n'a simplement pas de blocs. */
-  async _readPk() {
-    this._pk = null;
-    try {
-      const r = await AMGT4CEM_Auth.call(`/geometries/pk?t=${Date.now()}`, { reponse: true });
-      this._pk = { contenu: await r.json(), etag: (r.headers.get('ETag') || '').replace(/^W\//, '') }; // ETag faible (W/) rendu par Cloudflare : sans le préfixe
-    } catch (err) { /* pas de fichier pk.json (404) ou hors connexion */ }
-  },
-
-  /** Blocs de rail du plan des PK : [[id, bloc], ...] dans l'ordre du fichier. */
-  _blocs() {
-    const l = this._pk && this._pk.contenu && this._pk.contenu.lieux;
-    return l ? Object.entries(l).filter(([, v]) => v && v.genre === 'bloc_pk') : [];
   },
 
   async _readLieux() {
@@ -254,7 +235,6 @@ const AMGT4CEM_LieuxTool = {
       }
       // Liste déroulante des lieux : crayon / corbeille d'une ligne, ou la ligne elle-même (charger le lieu).
       const lig = e.target.closest('.amgt-lieux-combo-liste li');
-      if (lig && lig.dataset.bloc) { this._comboFermer(); return this._ouvrirBloc(lig.dataset.bloc); }
       if (lig && lig.classList.contains('amgt-lieux-combo-titre')) return;
       if (lig) {
         const slug = lig.dataset.slug || '';
@@ -278,7 +258,7 @@ const AMGT4CEM_LieuxTool = {
       else if (a.dataset.a === 't-depart') this._departDebut();
       else if (a.dataset.a === 't-cible') this._cibleDebut();
       else if (a.dataset.a === 't-pivot-auto') this._pivotAuto();
-      else if (a.dataset.a === 't-valider') { if (this._trace && this._trace.bloc) this._blocEnregistrer(true); else this._traceTerminer(); }
+      else if (a.dataset.a === 't-valider') this._traceTerminer();
       else if (a.dataset.a === 't-suppr') this._traceSupprimer();
       else if (a.dataset.a === 'o-appliquer') this._opsAppliquer();
       else if (a.dataset.a === 'enreg') this._enregistrer();
@@ -296,14 +276,12 @@ const AMGT4CEM_LieuxTool = {
   /** Modification d'un contour : outil actif de la barre (pointeur, déplacer la forme, tourner la forme). */
   _editerMode(m, muet) {
     const t0 = this._trace;
-    const avant = this._editMode;
-    if (t0 && !t0.bloc) { // repères de la rotation : la forme telle qu'elle était à l'entrée dans « Tourner », laissée en place
+    if (t0) { // repères de la rotation : la forme telle qu'elle était à l'entrée dans « Tourner », laissée en place
       if (m === 'tourner' && this._editMode !== 'tourner') t0.ref = t0.pts.map((q) => L.latLng(q.lat, q.lng));
       if (m !== 'tourner') t0.ref = null;
     }
     this._editMode = m;
     this._etapesRaz();
-    if (t0 && t0.bloc) this._blocTournerMaj(m, avant);
     if (this._panel) for (const b of this._panel.querySelectorAll('[data-a="t-mode"]')) b.classList.toggle('amgt-lieux-actif', b.dataset.e === m);
     if (this._trace && this._trace.sommets) this._traceSommets();
     if (muet) return;
@@ -311,7 +289,7 @@ const AMGT4CEM_LieuxTool = {
       null: 'Modifier : choisir dans la barre « Sélectionner un point » (voir et déplacer les points), « Déplacer la forme » ou « Tourner la forme ».',
       point: 'Pointeur : toucher un point pour le prendre, le glisser pour le déplacer ; « + » entre deux points pour en ajouter un.',
       deplacer: 'Déplacer la forme : glisser un doigt n\'importe où sur la carte.',
-      tourner: this._bloc ? 'Tourner le bloc : le pivot orange est le point du bloc le plus proche du centre de l\'écran (il suit la carte tant que vous ne l\'avez pas posé). Pointillés gris : position de départ. Glisser un doigt pour tourner ; toucher le pivot pour le déplacer ; « Départ » puis « Cible » : tourner d\'un point à un autre.' : 'Tourner la forme : les points de départ restent en place comme repères. Glisser un doigt pour la faire tourner autour du pivot orange. Pour déplacer le pivot, le toucher : un réticule apparaît, puis glisser n\'importe où (aimant), et « Poser le pivot ». « Départ » puis « Cible » : tourner d\'un point à un autre.',
+      tourner: 'Tourner la forme : les points de départ restent en place comme repères. Glisser un doigt pour la faire tourner autour du pivot orange. Pour déplacer le pivot, le toucher : un réticule apparaît, puis glisser n\'importe où (aimant), et « Poser le pivot ». « Départ » puis « Cible » : tourner d\'un point à un autre.',
     }[m]);
   },
 
@@ -392,9 +370,8 @@ const AMGT4CEM_LieuxTool = {
     if (!t) return;
     t.pivot = null;
     this._etapesRaz();
-    if (t.bloc) this._blocPivotMaj();
     this._traceSommets();
-    this._etat(t.bloc ? 'Pivot remis en automatique (point du bloc le plus proche du centre de l\'écran).' : 'Pivot remis en automatique (point sélectionné, sinon centre de la forme).');
+    this._etat('Pivot remis en automatique (point sélectionné, sinon centre de la forme).');
   },
 
   /** « Départ » : fige le pivot, puis un réticule bleu (au point sélectionné, sinon au sommet le plus éloigné du pivot) à déplacer. */
@@ -453,7 +430,6 @@ const AMGT4CEM_LieuxTool = {
     const t = this._trace;
     if (!t || !t.pts.length) return null;
     if (t.pivot) return t.pivot; // pivot placé à la main : il reste jusqu'à « Terminer » ou jusqu'au bouton « Pivot auto »
-    if (t.bloc && t.bloc.pivotAuto) return t.bloc.pivotAuto; // bloc de rail : le point du bloc le plus proche du centre de l'écran (voir _blocPivotMaj)
     const L = t.pts.map((q) => this._lamb(q));
     if (t.sel !== null && t.sel !== undefined && L[t.sel]) return L[t.sel];
     const xs = L.map((q) => q[0]); const ys = L.map((q) => q[1]);
@@ -537,7 +513,7 @@ const AMGT4CEM_LieuxTool = {
 
   /** Raison pour laquelle un outil est indisponible (texte), ou '' s'il est utilisable. Lignes, Remplir et Unir le sont toujours. */
   _outilIndispo(m) {
-    if (m === 'modifier' && !this._cands.size && !this._trace && !this._bloc) return 'Modifier : choisir d\'abord une zone (carte ou liste) ou dessiner une forme.';
+    if (m === 'modifier' && !this._cands.size && !this._trace) return 'Modifier : choisir d\'abord une zone (carte ou liste) ou dessiner une forme.';
     if (m === 'soustraire' && ![...this._cands.values()].some((c) => this._estSurface(c))) return 'Soustraire : il faut une zone choisie qui contient au moins une surface.';
     return '';
   },
@@ -591,29 +567,7 @@ const AMGT4CEM_LieuxTool = {
     };
     ul.appendChild(ligne('', '＋ Créer une nouvelle zone'));
     for (const [k, l] of Object.entries(this._lieux)) ul.appendChild(ligne(k, l.nom));
-    const blocs = this._blocs();
-    if (blocs.length) {
-      const titre = document.createElement('li');
-      titre.className = 'amgt-lieux-combo-titre';
-      titre.setAttribute('role', 'presentation');
-      titre.textContent = 'Blocs de rail (PK)';
-      ul.appendChild(titre);
-      for (const [id, b] of blocs) {
-        const li = document.createElement('li');
-        li.dataset.bloc = id;
-        li.setAttribute('role', 'option');
-        if (id === this._bloc) li.classList.add('amgt-lieux-combo-cur');
-        const nom = document.createElement('span');
-        nom.className = 'amgt-lieux-combo-nom';
-        nom.textContent = b.nom;
-        const etat = document.createElement('span');
-        etat.className = `amgt-lieux-combo-etat${b.etat === 'validé' ? ' amgt-lieux-combo-etat--ok' : ''}`;
-        etat.textContent = b.etat === 'validé' ? 'Validé' : 'À caler';
-        li.append(nom, etat);
-        ul.appendChild(li);
-      }
-    }
-    this._f('combolab').textContent = this._bloc && this._pk && this._pk.contenu.lieux[this._bloc] ? this._pk.contenu.lieux[this._bloc].nom : this._cur && this._lieux[this._cur] ? this._lieux[this._cur].nom : 'Créer une nouvelle zone';
+    this._f('combolab').textContent = this._cur && this._lieux[this._cur] ? this._lieux[this._cur].nom : 'Créer une nouvelle zone';
     this._refsMaj();
   },
   /** Ouvre / ferme la liste ; elle est en position fixe (au-dessus du bouton) pour ne pas être rognée par le défilement du panneau. */
@@ -662,7 +616,6 @@ const AMGT4CEM_LieuxTool = {
 
   _nouveauLieu() {
     if (!this._confirmerAbandon()) return;
-    this._blocQuitter();
     this._traceAbandon();
     this._clearCands();
     this._cur = '';
@@ -732,7 +685,6 @@ const AMGT4CEM_LieuxTool = {
   },
 
   _chargerLieu(slug) {
-    this._blocQuitter();
     this._traceAbandon(); // un tracé en cours (ou en édition) resterait sinon dessiné sur la carte
     this._clearCands();
     this._cur = slug && this._lieux[slug] ? slug : '';
@@ -1029,15 +981,6 @@ const AMGT4CEM_LieuxTool = {
     const t = this._trace;
     t.group.clearLayers();
     if (!t.pts.length) return this._traceInfo();
-    if (t.bloc) { // bloc de rail : parois et voies, une polyligne par ligne ; les textes de PK suivent sans être dessinés
-      let k = 0;
-      for (const c of t.bloc.coupes) {
-        const rail = c.couche === 'rail';
-        t.group.addLayer(L.polyline(t.pts.slice(k, k + c.n), { pane: 'amgtLieuxPane', interactive: false, color: rail ? '#8a2be2' : '#0b5c75', weight: rail ? 1.5 : 2.5, opacity: rail ? 0.85 : 1 }));
-        k += c.n;
-      }
-      return this._traceInfo();
-    }
     const opt = { pane: 'amgtLieuxPane', color: '#0b5c75', weight: 3, interactive: false };
     t.group.addLayer(t.ferme ? L.polygon(t.pts, { ...opt, fillColor: '#0b5c75', fillOpacity: 0.15 }) : L.polyline(t.pts, opt));
     for (const h of t.trous || []) t.group.addLayer(L.polyline(h.map((q) => AMGT4CEM_CRS.lambertToLatLng(q)), { ...opt, weight: 2, dashArray: '5 4' })); // vides de la surface (non modifiables ici)
@@ -1057,7 +1000,6 @@ const AMGT4CEM_LieuxTool = {
       if (poignees) mk(q, `amgt-lieux-poignee${t.sel === k ? ' amgt-lieux-poignee--sel' : ''}`, 16);
       else if (!edition) mk(q, 'amgt-lieux-pt', 7);
     });
-    if (edition && this._editMode === 'tourner' && t.bloc && t.bloc.fantome) for (const ll of t.bloc.fantome) t.sommets.addLayer(L.polyline(ll, { pane: 'amgtLieuxPane', interactive: false, color: '#878787', weight: 1.4, dashArray: '2 4', opacity: 0.9 })); // position de départ du bloc (une ligne par voie)
     if (edition && this._editMode === 'tourner' && t.ref) t.ref.forEach((q, k) => mk(q, `amgt-lieux-poignee amgt-lieux-poignee--ref${t.sel === k ? ' amgt-lieux-poignee--sel' : ''}`, 16)); // repères : la forme de départ
     if (poignees) for (const m of this._milieux()) if (!(this._g && this._g.insere === m.k)) mk(m.ll, 'amgt-lieux-mid', 12);
     if (edition && this._editMode === 'tourner') { const pv = this._pivot(); if (pv) mk(AMGT4CEM_CRS.lambertToLatLng(pv), t.pivotActif ? 'amgt-lieux-pivot amgt-lieux-pivot--actif' : 'amgt-lieux-pivot', t.pivotActif ? 34 : 26); }
@@ -1272,7 +1214,6 @@ const AMGT4CEM_LieuxTool = {
     if (g.forme) { // geste sur toute la forme : sans mouvement, rien n'a changé
       if (!t) return;
       if (!g.bouge) { t.hist.pop(); this._traceDessin(); return; }
-      if (t.bloc) this._dirty = true;
       this._traceDessin();
       this._etat(`${g.forme === 'deplacer' ? 'Forme déplacée' : 'Forme tournée'} : ↶ pour annuler.`);
       return;
@@ -1519,7 +1460,6 @@ const AMGT4CEM_LieuxTool = {
     const t = this._trace;
     this._traceBarre();
     if (!t || !t.pts.length) { el.textContent = ''; return; }
-    if (t.bloc) { el.textContent = this._blocResume(); return; }
     const lam = this._traceLam();
     let total = 0;
     for (let i = 0; i < lam.length - 1; i++) total += Math.hypot(lam[i + 1][0] - lam[i][0], lam[i + 1][1] - lam[i][1]);
@@ -1605,7 +1545,6 @@ const AMGT4CEM_LieuxTool = {
   _traceTerminer(fermer) {
     const t = this._trace;
     if (!t) return;
-    if (t.bloc) return; // un bloc de rail ne se termine que par « Valider le bloc » (ou 💾), jamais en changeant d'outil
     if (t.pts.length < 2) return this._traceAbandon();
     if (fermer && t.pts.length >= 3) t.ferme = true;
     const lam = this._traceLam();
@@ -1645,174 +1584,6 @@ const AMGT4CEM_LieuxTool = {
     this._renderListe();
     this._traceEditer(this._cands.get(`Trace:${nouveaux[0].id}`));
     if (nouveaux.length > 1) this._etat(`Objet converti en ${nouveaux.length} tracés (un par partie) : le premier est en édition, les autres sont dans la liste (✎).`);
-  },
-
-  // ------------------------------------------------------------ blocs de rail du plan des PK
-  // Un bloc (plan AutoCAD des tunnels, rail continu) est une forme rigide faite de plusieurs lignes : on le déplace et on le
-  // tourne avec les gestes de « Déplacer la forme » / « Tourner la forme » (pivot, Départ / Cible, aimant, ↶), sans jamais le
-  // déformer. Tous les sommets des lignes, puis les points d'ancrage des textes de PK, sont dans t.pts : un geste les
-  // transforme donc tous ensemble, et ↶ les rend ensemble. « Valider le bloc » l'écrit dans pk.json (R2).
-
-  _blocAng(a, b) { return Math.atan2(b[1] - a[1], b[0] - a[0]); },
-
-  /** Ouvre un bloc dans l'éditeur de forme : déplacer / tourner, sans poignées de points. */
-  _ouvrirBloc(id) {
-    const b = this._pk && this._pk.contenu.lieux[id];
-    if (!b || id === this._bloc) return;
-    if (!this._confirmerAbandon()) return;
-    this._traceAbandon();
-    this._clearCands();
-    this._cur = ''; this._hist = []; this._dirty = false;
-    this._bloc = id; // avant le changement d'outil : « Modifier » reste utilisable sans zone choisie tant qu'un bloc est ouvert
-    if (this._modeActif !== 'modifier') this._mode('modifier');
-    this._panel.classList.add('amgt-lieux--bloc');
-    const val = this._panel.querySelector('[data-a="t-valider"]');
-    if (val) { val.textContent = '✓ Valider le bloc'; val.title = 'Valider ce bloc : il est enregistré dans R2 et affiché dans la couche « PK validés »'; }
-    const coupes = []; const init = [];
-    for (const o of b.objets) for (const li of o.lignes) { coupes.push({ couche: o.couche, n: li.length }); for (const q of li) init.push([q[0], q[1]]); }
-    const nL = init.length;
-    for (const tx of b.textes || []) init.push([tx.x, tx.y]);
-    let i1 = 0; let dmax = -1; // second repère pour mesurer la rotation : le sommet le plus éloigné du premier
-    for (let k = 1; k < nL; k++) { const d = Math.hypot(init[k][0] - init[0][0], init[k][1] - init[0][1]); if (d > dmax) { dmax = d; i1 = k; } }
-    const pts = init.map((q) => L.latLng(AMGT4CEM_CRS.lambertToLatLng(q)));
-    this._trace = { pts, ferme: false, hist: [], phase: 'edition', sel: null, editId: id, type: 'bloc', trous: [], bloc: { coupes, nL, init, i1, textes: b.textes || [] }, group: L.layerGroup().addTo(this._map), sommets: L.layerGroup().addTo(this._map) };
-    this._comboRender();
-    this._renderListe();
-    this._traceDessin();
-    this._syncDrag();
-    this._editerMode('deplacer', true);
-    this._blocsRefMaj();
-    if (!this._blocFin) { this._blocFin = () => this._blocMoveend(); this._map.on('moveend', this._blocFin); }
-    this._etat(`${b.nom} : glisser un doigt pour déplacer le bloc, ou « Tourner la forme » (pivot, Départ / Cible). ↶ annule. En gris : les autres blocs.`);
-    if (nL) this._cadrer(L.latLngBounds(pts.slice(0, nL)));
-  },
-
-  /** Autres blocs affichés discrètement pendant le calage (validés en bleu, à caler en gris) : on voit où se raccorde le bloc. */
-  _blocsRefMaj() {
-    if (this._blocRef) { this._map.removeLayer(this._blocRef); this._blocRef = null; }
-    if (!this._bloc || !this._map) return;
-    const g = L.layerGroup();
-    for (const [id, b] of this._blocs()) {
-      if (id === this._bloc) continue;
-      const ok = b.etat === 'validé';
-      for (const o of b.objets) if (o.couche === 'rail') for (const li of o.lignes) L.polyline(li.map((q) => AMGT4CEM_CRS.lambertToLatLng(q)), { pane: 'amgtLieuxPane', interactive: false, color: ok ? '#185FA5' : '#878787', weight: 1.2, opacity: 0.7, dashArray: ok ? null : '3 4' }).addTo(g);
-    }
-    this._blocRef = g.addTo(this._map);
-  },
-
-  /** Quitte le mode bloc (sans rien enregistrer) : l'éditeur redevient celui des zones. */
-  _blocQuitter() {
-    if (!this._bloc) return;
-    this._bloc = null;
-    if (this._blocFin && this._map) { this._map.off('moveend', this._blocFin); this._blocFin = null; }
-    if (this._blocRef && this._map) { this._map.removeLayer(this._blocRef); this._blocRef = null; }
-    if (this._panel) {
-      this._panel.classList.remove('amgt-lieux--bloc');
-      const val = this._panel.querySelector('[data-a="t-valider"]');
-      if (val) { val.textContent = '✓ Terminer'; val.title = 'Terminer la modification'; }
-    }
-  },
-
-  /**
-   * Pivot automatique d'un bloc : le sommet de ligne le plus proche du centre de la partie visible de la carte (au-dessus du
-   * panneau). Un bloc fait plusieurs km : un pivot placé au milieu du bloc serait hors de l'écran au zoom de travail.
-   */
-  _blocPivotMaj() {
-    const t = this._trace;
-    if (!t || !t.bloc || !this._map) return;
-    const taille = this._map.getSize();
-    let bas = 0;
-    if (this._panel) { const r = this._panel.getBoundingClientRect(); const c = this._map.getContainer().getBoundingClientRect(); bas = Math.max(0, Math.min(taille.y - 120, Math.round(c.bottom - r.top))); }
-    const c = this._lamb(this._map.containerPointToLatLng(L.point(taille.x / 2, (taille.y - bas) / 2)));
-    let best = null; let dmin = Infinity;
-    for (let k = 0; k < t.bloc.nL; k++) {
-      const q = this._lamb(t.pts[k]);
-      const d = (q[0] - c[0]) * (q[0] - c[0]) + (q[1] - c[1]) * (q[1] - c[1]);
-      if (d < dmin) { dmin = d; best = q; }
-    }
-    t.bloc.pivotAuto = best;
-  },
-
-  /** À l'entrée dans / la sortie de « Tourner » : pivot automatique et position de départ (pointillés) d'un bloc. */
-  _blocTournerMaj(m, avant) {
-    const t = this._trace;
-    if (m !== 'tourner') { t.bloc.fantome = null; return; }
-    this._blocPivotMaj();
-    if (avant === 'tourner' && t.bloc.fantome) return; // déjà dans « Tourner » : la position de départ reste celle de l'entrée
-    const out = []; let k = 0;
-    for (const c of t.bloc.coupes) { if (c.couche === 'rail') out.push(t.pts.slice(k, k + c.n).map((q) => L.latLng(q.lat, q.lng))); k += c.n; }
-    t.bloc.fantome = out;
-  },
-
-  /** Après un déplacement de la carte : le pivot automatique suit l'écran, sauf pivot posé à la main, départ posé ou geste en cours. */
-  _blocMoveend() {
-    const t = this._trace;
-    if (!t || !t.bloc || this._editMode !== 'tourner' || this._g || t.pivot || t.depart) return;
-    this._blocPivotMaj();
-    this._traceSommets();
-  },
-
-  /** Rotation nette (degrés, sens antihoraire, de -180 à 180) du bloc depuis son ouverture, mesurée sur deux sommets. */
-  _blocRot(t) {
-    const B = t.bloc;
-    const a = this._lamb(t.pts[0]); const c = this._lamb(t.pts[B.i1]);
-    let deg = ((this._blocAng(a, c) - this._blocAng(B.init[0], B.init[B.i1])) * 180) / Math.PI;
-    deg = ((deg + 540) % 360) - 180;
-    return deg;
-  },
-
-  _blocResume() {
-    const t = this._trace; const B = t.bloc;
-    const a = this._lamb(t.pts[0]); const c = this._lamb(t.pts[B.i1]);
-    const d = Math.hypot((a[0] + c[0] - B.init[0][0] - B.init[B.i1][0]) / 2, (a[1] + c[1] - B.init[0][1] - B.init[B.i1][1]) / 2);
-    const rot = this._blocRot(t);
-    return `Bloc rigide · déplacé de ${this._fmtM(d)}, tourné de ${Math.abs(rot).toFixed(2).replace('.', ',')}° depuis l'ouverture`;
-  },
-
-  /** Écrit le bloc dans pk.json (R2) à sa position actuelle ; `valider` le marque « validé » (couche « PK validés ») et ouvre le suivant. */
-  async _blocEnregistrer(valider) {
-    const t = this._trace; const id = this._bloc;
-    if (!t || !t.bloc || !id || !this._pk) return;
-    const B = t.bloc;
-    const b = this._pk.contenu.lieux[id];
-    const arr = (q) => [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100];
-    const lam = t.pts.map((q) => arr(this._lamb(q)));
-    const rot = this._blocRot(t);
-    let k = 0;
-    const objets = b.objets.map((o) => ({ ...o, lignes: o.lignes.map((li) => { const n = li.length; const r = lam.slice(k, k + n); k += n; return r; }) }));
-    const textes = B.textes.map((tx, i) => ({ ...tx, x: lam[B.nL + i][0], y: lam[B.nL + i][1], angle: Math.round((((tx.angle + rot) % 360) + 360) % 360 * 10) / 10 }));
-    const a = this._lamb(t.pts[0]); const c = this._lamb(t.pts[B.i1]);
-    const decal = Math.hypot((a[0] + c[0] - B.init[0][0] - B.init[B.i1][0]) / 2, (a[1] + c[1] - B.init[0][1] - B.init[B.i1][1]) / 2);
-    const etat = valider ? 'validé' : (b.etat === 'validé' ? 'validé' : 'à caler');
-    const lieu = { ...b, objets, textes, etat, deplacement: { rotation_deg: Math.round(rot * 1000) / 1000, decalage_m: Math.round(decal * 100) / 100, le: new Date().toISOString() } };
-    if (valider) lieu.valide_le = new Date().toISOString();
-    const contenu = { ...this._pk.contenu, lieux: { ...this._pk.contenu.lieux, [id]: lieu } };
-    delete contenu.deposeLe; delete contenu.deposePar; // reposés par le serveur
-    try {
-      this._etat(valider ? 'Validation du bloc…' : 'Enregistrement du bloc…');
-      const r = await AMGT4CEM_Auth.call('/geometries/pk', { method: 'POST', body: { contenu, etagBase: this._pk.etag } });
-      this._pk = { contenu, etag: r.etag };
-    } catch (err) {
-      return this._etat(`${err.message} (rien n'a été enregistré)`, true);
-    }
-    this._dirty = false;
-    B.init = lam.map((q) => [q[0], q[1]]); // les prochains écarts et rotations se mesurent depuis cet enregistrement
-    B.textes = textes; // et les angles des textes repartent de leurs valeurs enregistrées
-    if (typeof AMGT4CEM_PkLayer !== 'undefined') AMGT4CEM_PkLayer.recharger();
-    this._comboRender();
-    if (!valider) return this._etat(`${lieu.nom} : position enregistrée (le bloc reste à caler).`);
-    const liste = this._blocs();
-    const pos = liste.findIndex(([x]) => x === id);
-    const suite = [...liste.slice(pos + 1), ...liste.slice(0, pos)].find(([, v]) => v.etat !== 'validé');
-    if (suite) {
-      this._ouvrirBloc(suite[0]);
-      this._etat(`${lieu.nom} validé. ${this._pk.contenu.lieux[suite[0]].nom} ouvert : glisser pour le déplacer, ou « Tourner la forme ».`);
-    } else {
-      this._blocQuitter();
-      this._traceAbandon();
-      this._comboRender();
-      this._etat(`${lieu.nom} validé. Tous les blocs sont validés.`);
-    }
   },
 
   /** Rouvre un tracé de la liste pour l'éditer (bouton ✎ de sa ligne). */
@@ -2252,7 +2023,6 @@ const AMGT4CEM_LieuxTool = {
   },
 
   async _enregistrer() {
-    if (this._bloc) return this._blocEnregistrer(false);
     const nom = this._f('nom').value.trim();
     const slug = this._slug(nom);
     const ancien = this._cur; // lieu en cours d'édition (vide = nouveau lieu)

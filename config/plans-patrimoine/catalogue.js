@@ -57,14 +57,6 @@ const AMGT4CEM_PATRIMOINE_CATALOG = [
     ],
   },
   {
-    id: 'points-kilometriques',
-    label: 'PK validés',
-    theme: 'Autres',
-    // Plan AutoCAD des tunnels (parois, voies, PK tous les 5 m) découpé en blocs rigides, calés un par un sur l'orthophoto avec « Dessiner une zone » (12/12/2026) ; seuls les blocs validés s'affichent.
-    // Lu dans R2 (prive/geometries/json/pk.json, route /geometries/pk du serveur de dépôt) : rendu par src/pkLayer.js.
-    pk: true,
-  },
-  {
     id: 'plans-ensemble-500e',
     label: "Plans d'ensemble (1/500e)",
     theme: 'INFRAVIEW',

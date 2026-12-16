@@ -268,7 +268,6 @@ const PANNEAUX = {
       { lib: 'Numéros interstation', val: 'prive/attributs/numeros-interstation.json' },
       { sousTitre: 'Autres' },
       { lib: 'Zones à intégrer', val: 'prive/geometries/json/lieux.json' },
-      { lib: 'PK validés', val: 'prive/geometries/json/pk.json' },
     ],
     blocs: [SEL('patrimoine', 'config/plans-patrimoine/selection-par-defaut.json', 'config/plans-patrimoine/vocabulaires.json', 'config.js : patrimoine.colorPalette', FICHIER_MENU_CONNECTES)],
     bouton: 'Vérifier',
@@ -282,7 +281,6 @@ const PANNEAUX = {
         ['Repères de tronçons', async () => verdict(await lireRoute('/etiquettes/reperes-troncons'))],
         ['Numéros interstation', async () => verdict(await lireRoute('/etiquettes/numeros-interstation'))],
         ['Zones à intégrer', async () => { const d = await lire(); return d ? verdict(!!d.lieux) : verdict(null); }],
-        ['PK validés', async () => verdict(await lireRoute('/geometries/pk'))],
       ];
     },
   },
@@ -371,8 +369,7 @@ function pageHtml(v, recalcul, wmsHs) {
 <div class="fe"><span class="de">Repères de tronçons</span><i>prive/attributs/reperes-troncons.json</i></div></div></div>
 <div class="sb">${ic('db', 'sv')}<div class="t"><b>Numéros interstation</b><i>prive/attributs/numeros-interstation.json</i></div></div></div></div>
 <div class="it l">${ic('ly')}<div class="t"><b>Autres</b>
-<div class="sb m">${ic('db', 'sv')}<div class="t"><b>Zones à intégrer</b><i>prive/geometries/json/lieux.json</i></div></div>
-<div class="sb">${ic('db', 'sv')}<div class="t"><b>PK validés</b><i>prive/geometries/json/pk.json</i></div></div></div></div>`;
+<div class="sb">${ic('db', 'sv')}<div class="t"><b>Zones à intégrer</b><i>prive/geometries/json/lieux.json</i></div></div></div></div>`;
 
   const commentaire = recalcul ? `<div class="cmt">${ic('in')}<span>recalcul nécessaire suite à la mise à jour des isopièzes</span></div>` : '';
   const geo = `<div class="it">${ic('db')}<div class="t"><b>Stations piézométriques</b><i>public/nappe/stations.json</i>${synchro(v.eauxUrl, 'chaque jour')}</div></div>
